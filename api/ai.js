@@ -46,7 +46,7 @@ export default async function handler(req, res) {
       }
       parts.push({ text: prompt || "Analyze and respond clearly." });
 
-      const model = (process.env.GEMINI_MODEL || "gemini-2.5-flash").trim();
+      const model = (process.env.GEMINI_MODEL || "gemini-3.5-flash-lite").trim();
       const apiRes = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`,
         {
