@@ -4,9 +4,16 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { provider = "auto", prompt = "", imageDataUrl = "" } = req.body || {};
+    const bodyData = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
+    const { provider = "auto", prompt = "", imageDataUrl = "" } = bodyData;
     const cleanPrompt = String(prompt || "").trim();
     const lower = cleanPrompt.toLowerCase();
+
+    if (typeof imageDataUrl === "string" && imageDataUrl.length > 2500000) {
+      return res.status(413).json({
+        error: "Image file is too large for server upload. Please select a smaller image."
+      });
+    }
 
     const geminiKey = (process.env.GOOGLE_AI_STUDIO_KEY || "").trim();
     const falKey = (process.env.FAL_AI_API_KEY || "").trim();
@@ -51,15 +58,22 @@ export default async function handler(req, res) {
       }
     }
 
+    async function readSafeJson(response) {
+      const txt = await response.text();
+      try {
+        return { ok: response.ok, status: response.status, json: JSON.parse(txt), raw: txt };
+      } catch {
+        return { ok: false, status: response.status, json: null, raw: txt.slice(0, 200) };
+      }
+    }
+
     if (target === "gemini") {
       if (!geminiKey) return res.status(400).json({ error: "GOOGLE_AI_STUDIO_KEY is missing." });
 
       const parts = [];
       if (imageDataUrl && imageDataUrl.startsWith("data:")) {
         const match = imageDataUrl.match(/^data:([^;]+);base64,(.+)$/);
-        if (match) {
-          parts.push({ inlineData: { mimeType: match[1], data: match[2] } });
-        }
+        if (match) parts.push({ inlineData: { mimeType: match[1], data: match[2] } });
       }
       parts.push({ text: cleanPrompt || "Analyze and respond clearly." });
 
@@ -73,12 +87,17 @@ export default async function handler(req, res) {
         }
       );
 
-      const data = await apiRes.json();
-      if (!apiRes.ok) {
-        return res.status(apiRes.status).json({ error: data?.error?.message || `Gemini HTTP ${apiRes.status}` });
+      const parsed = await readSafeJson(apiRes);
+      if (!parsed.ok) {
+        return res.status(parsed.status || 500).json({
+          error: parsed.json?.error?.message || parsed.raw || `Gemini HTTP ${parsed.status}`
+        });
       }
 
-      const text = (data?.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("\n").trim();
+      const text = (parsed.json?.candidates?.[0]?.content?.parts || [])
+        .map(p => p.text || "")
+        .join("\n")
+        .trim();
       return res.status(200).json({ resultText: text || "Completed via Gemini." });
     }
 
@@ -89,10 +108,10 @@ export default async function handler(req, res) {
         ? (process.env.FAL_EDIT_MODEL || "fal-ai/flux/dev/image-to-image").trim()
         : (process.env.FAL_IMAGE_MODEL || "fal-ai/flux/schnell").trim();
 
-      const body = { prompt: cleanPrompt || "High quality visual" };
+      const payload = { prompt: cleanPrompt || "High quality visual" };
       if (imageDataUrl) {
-        body.image_url = imageDataUrl;
-        body.strength = 0.75;
+        payload.image_url = imageDataUrl;
+        payload.strength = 0.75;
       }
 
       const apiRes = await fetch(`https://fal.run/${endpoint}`, {
@@ -101,15 +120,17 @@ export default async function handler(req, res) {
           "Authorization": `Key ${falKey}`,
           "Content-Type": "application/json"
         },
-        body: JSON.stringify(body)
+        body: JSON.stringify(payload)
       });
 
-      const data = await apiRes.json();
-      if (!apiRes.ok) {
-        return res.status(apiRes.status).json({ error: data?.detail || data?.message || `fal.ai HTTP ${apiRes.status}` });
+      const parsed = await readSafeJson(apiRes);
+      if (!parsed.ok) {
+        return res.status(parsed.status || 500).json({
+          error: parsed.json?.detail || parsed.json?.message || parsed.raw || `fal.ai HTTP ${parsed.status}`
+        });
       }
 
-      const imgUrl = data?.images?.[0]?.url || data?.image?.url || "";
+      const imgUrl = parsed.json?.images?.[0]?.url || parsed.json?.image?.url || "";
       return res.status(200).json({
         resultText: imgUrl ? "Image generated via fal.ai." : "Completed via fal.ai.",
         outputImageUrl: imgUrl
@@ -133,12 +154,14 @@ export default async function handler(req, res) {
         body: JSON.stringify({ input: inputPayload })
       });
 
-      const data = await apiRes.json();
-      if (!apiRes.ok) {
-        return res.status(apiRes.status).json({ error: data?.detail || `Replicate HTTP ${apiRes.status}` });
+      const parsed = await readSafeJson(apiRes);
+      if (!parsed.ok) {
+        return res.status(parsed.status || 500).json({
+          error: parsed.json?.detail || parsed.raw || `Replicate HTTP ${parsed.status}`
+        });
       }
 
-      const rawOut = Array.isArray(data?.output) ? data.output[0] : data?.output;
+      const rawOut = Array.isArray(parsed.json?.output) ? parsed.json.output[0] : parsed.json?.output;
       const outUrl = typeof rawOut === "string" && rawOut.startsWith("http") ? rawOut : "";
       return res.status(200).json({
         resultText: outUrl ? "Image generated via Replicate." : "Completed via Replicate.",
@@ -162,8 +185,10 @@ export default async function handler(req, res) {
       });
 
       if (!apiRes.ok) {
-        const errData = await apiRes.json().catch(() => ({}));
-        return res.status(apiRes.status).json({ error: errData?.detail?.message || `ElevenLabs HTTP ${apiRes.status}` });
+        const parsed = await readSafeJson(apiRes);
+        return res.status(apiRes.status).json({
+          error: parsed.json?.detail?.message || parsed.raw || `ElevenLabs HTTP ${apiRes.status}`
+        });
       }
 
       const arrayBuf = await apiRes.arrayBuffer();
@@ -190,12 +215,14 @@ export default async function handler(req, res) {
         })
       });
 
-      const data = await apiRes.json();
-      if (!apiRes.ok) {
-        return res.status(apiRes.status).json({ error: data?.error?.message || `OpenAI HTTP ${apiRes.status}` });
+      const parsed = await readSafeJson(apiRes);
+      if (!parsed.ok) {
+        return res.status(parsed.status || 500).json({
+          error: parsed.json?.error?.message || parsed.raw || `OpenAI HTTP ${parsed.status}`
+        });
       }
 
-      const item = data?.data?.[0] || {};
+      const item = parsed.json?.data?.[0] || {};
       const imgUrl = item.url || (item.b64_json ? `data:image/png;base64,${item.b64_json}` : "");
       return res.status(200).json({
         resultText: imgUrl ? "Image generated via OpenAI." : "Completed via OpenAI.",
