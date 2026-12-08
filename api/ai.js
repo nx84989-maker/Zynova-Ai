@@ -5,7 +5,8 @@ export default async function handler(req, res) {
 
   try {
     const { provider = "auto", prompt = "", imageDataUrl = "" } = req.body || {};
-    const lower = String(prompt).toLowerCase();
+    const cleanPrompt = String(prompt || "").trim();
+    const lower = cleanPrompt.toLowerCase();
 
     const geminiKey = (process.env.GOOGLE_AI_STUDIO_KEY || "").trim();
     const falKey = (process.env.FAL_AI_API_KEY || "").trim();
@@ -14,13 +15,27 @@ export default async function handler(req, res) {
     const openaiKey = (process.env.OPENAI_API_KEY || "").trim();
 
     let target = provider;
-    if (target === "auto") {
-      if ((lower.includes("voice") || lower.includes("tts") || lower.includes("speak")) && elevenKey) {
+
+    if (provider === "auto") {
+      if (lower.includes("voice") || lower.includes("tts") || lower.includes("speak") || lower.includes("audio")) {
         target = "elevenlabs";
       } else if ((lower.includes("upscale") || lower.includes("enhance")) && replicateKey) {
         target = "replicate";
-      } else if ((lower.includes("image") || lower.includes("photo") || lower.includes("draw")) && falKey) {
-        target = "fal";
+      } else if (
+        imageDataUrl ||
+        lower.includes("image") ||
+        lower.includes("photo") ||
+        lower.includes("draw") ||
+        lower.includes("cartoon") ||
+        lower.includes("horror") ||
+        lower.includes("horor") ||
+        lower.includes("edit") ||
+        lower.includes("generate")
+      ) {
+        if (falKey) target = "fal";
+        else if (replicateKey) target = "replicate";
+        else if (openaiKey) target = "openai";
+        else target = "gemini";
       } else if (geminiKey) {
         target = "gemini";
       } else if (falKey) {
@@ -32,19 +47,21 @@ export default async function handler(req, res) {
       } else if (elevenKey) {
         target = "elevenlabs";
       } else {
-        return res.status(400).json({ error: "No API key configured in Vercel Environment Variables." });
+        return res.status(400).json({ error: "No API keys configured in Vercel." });
       }
     }
 
     if (target === "gemini") {
       if (!geminiKey) return res.status(400).json({ error: "GOOGLE_AI_STUDIO_KEY is missing." });
+
       const parts = [];
       if (imageDataUrl && imageDataUrl.startsWith("data:")) {
-        const [meta, base64] = imageDataUrl.split(",");
-        const mimeType = (meta.match(/data:(.*?);base64/) || [])[1] || "image/jpeg";
-        if (base64) parts.push({ inlineData: { mimeType, data: base64 } });
+        const match = imageDataUrl.match(/^data:([^;]+);base64,(.+)$/);
+        if (match) {
+          parts.push({ inlineData: { mimeType: match[1], data: match[2] } });
+        }
       }
-      parts.push({ text: prompt || "Analyze and respond clearly." });
+      parts.push({ text: cleanPrompt || "Analyze and respond clearly." });
 
       const model = (process.env.GEMINI_MODEL || "gemini-3.5-flash-lite").trim();
       const apiRes = await fetch(
@@ -55,18 +72,28 @@ export default async function handler(req, res) {
           body: JSON.stringify({ contents: [{ role: "user", parts }] })
         }
       );
-      const data = await apiRes.json();
-      if (!apiRes.ok) return res.status(apiRes.status).json({ error: data?.error?.message || "Gemini API error" });
 
-      const resultText = (data?.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("\n").trim();
-      return res.status(200).json({ resultText: resultText || "Empty response from Gemini." });
+      const data = await apiRes.json();
+      if (!apiRes.ok) {
+        return res.status(apiRes.status).json({ error: data?.error?.message || `Gemini HTTP ${apiRes.status}` });
+      }
+
+      const text = (data?.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("\n").trim();
+      return res.status(200).json({ resultText: text || "Completed via Gemini." });
     }
 
     if (target === "fal") {
       if (!falKey) return res.status(400).json({ error: "FAL_AI_API_KEY is missing." });
-      const endpoint = (process.env.FAL_IMAGE_MODEL || "fal-ai/flux/schnell").trim();
-      const payload = { prompt: prompt || "High quality studio visual" };
-      if (imageDataUrl && imageDataUrl.startsWith("data:")) payload.image_url = imageDataUrl;
+
+      const endpoint = imageDataUrl
+        ? (process.env.FAL_EDIT_MODEL || "fal-ai/flux/dev/image-to-image").trim()
+        : (process.env.FAL_IMAGE_MODEL || "fal-ai/flux/schnell").trim();
+
+      const body = { prompt: cleanPrompt || "High quality visual" };
+      if (imageDataUrl) {
+        body.image_url = imageDataUrl;
+        body.strength = 0.75;
+      }
 
       const apiRes = await fetch(`https://fal.run/${endpoint}`, {
         method: "POST",
@@ -74,23 +101,27 @@ export default async function handler(req, res) {
           "Authorization": `Key ${falKey}`,
           "Content-Type": "application/json"
         },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(body)
       });
-      const data = await apiRes.json();
-      if (!apiRes.ok) return res.status(apiRes.status).json({ error: data?.detail || data?.message || "fal.ai error" });
 
-      const outputImageUrl = data?.images?.[0]?.url || data?.image?.url || "";
+      const data = await apiRes.json();
+      if (!apiRes.ok) {
+        return res.status(apiRes.status).json({ error: data?.detail || data?.message || `fal.ai HTTP ${apiRes.status}` });
+      }
+
+      const imgUrl = data?.images?.[0]?.url || data?.image?.url || "";
       return res.status(200).json({
-        resultText: outputImageUrl ? `Generated via fal.ai (${endpoint}).` : JSON.stringify(data).slice(0, 500),
-        outputImageUrl
+        resultText: imgUrl ? "Image generated via fal.ai." : "Completed via fal.ai.",
+        outputImageUrl: imgUrl
       });
     }
 
     if (target === "replicate") {
       if (!replicateKey) return res.status(400).json({ error: "REPLICATE_API_KEY is missing." });
+
       const modelSlug = (process.env.REPLICATE_MODEL || "black-forest-labs/flux-schnell").trim();
-      const inputObj = { prompt: prompt || "Enhanced visual output" };
-      if (imageDataUrl && imageDataUrl.startsWith("data:")) inputObj.image = imageDataUrl;
+      const inputPayload = { prompt: cleanPrompt || "Enhanced visual output" };
+      if (imageDataUrl) inputPayload.image = imageDataUrl;
 
       const apiRes = await fetch(`https://api.replicate.com/v1/models/${modelSlug}/predictions`, {
         method: "POST",
@@ -99,21 +130,25 @@ export default async function handler(req, res) {
           "Content-Type": "application/json",
           "Prefer": "wait"
         },
-        body: JSON.stringify({ input: inputObj })
+        body: JSON.stringify({ input: inputPayload })
       });
+
       const data = await apiRes.json();
-      if (!apiRes.ok) return res.status(apiRes.status).json({ error: data?.detail || "Replicate error" });
+      if (!apiRes.ok) {
+        return res.status(apiRes.status).json({ error: data?.detail || `Replicate HTTP ${apiRes.status}` });
+      }
 
       const rawOut = Array.isArray(data?.output) ? data.output[0] : data?.output;
-      const outputImageUrl = typeof rawOut === "string" && rawOut.startsWith("http") ? rawOut : "";
+      const outUrl = typeof rawOut === "string" && rawOut.startsWith("http") ? rawOut : "";
       return res.status(200).json({
-        resultText: outputImageUrl ? `Generated via Replicate (${modelSlug}).` : `Status: ${data?.status || "completed"}`,
-        outputImageUrl
+        resultText: outUrl ? "Image generated via Replicate." : "Completed via Replicate.",
+        outputImageUrl: outUrl
       });
     }
 
     if (target === "elevenlabs") {
       if (!elevenKey) return res.status(400).json({ error: "ELEVENLABS_API_KEY is missing." });
+
       const voiceId = (process.env.ELEVENLABS_VOICE_ID || "21m00Tcm4TlvDq8ikWAM").trim();
       const modelId = (process.env.ELEVENLABS_MODEL || "eleven_multilingual_v2").trim();
 
@@ -123,14 +158,12 @@ export default async function handler(req, res) {
           "xi-api-key": elevenKey,
           "Content-Type": "application/json"
         },
-        body: JSON.stringify({
-          text: prompt || "Hello from Zynova AI.",
-          model_id: modelId
-        })
+        body: JSON.stringify({ text: cleanPrompt || "Hello from Zynova AI.", model_id: modelId })
       });
+
       if (!apiRes.ok) {
         const errData = await apiRes.json().catch(() => ({}));
-        return res.status(apiRes.status).json({ error: errData?.detail?.message || errData?.detail || "ElevenLabs error" });
+        return res.status(apiRes.status).json({ error: errData?.detail?.message || `ElevenLabs HTTP ${apiRes.status}` });
       }
 
       const arrayBuf = await apiRes.arrayBuffer();
@@ -143,7 +176,6 @@ export default async function handler(req, res) {
 
     if (target === "openai") {
       if (!openaiKey) return res.status(400).json({ error: "OPENAI_API_KEY is missing." });
-      const model = (process.env.OPENAI_IMAGE_MODEL || "gpt-image-1").trim();
 
       const apiRes = await fetch("https://api.openai.com/v1/images/generations", {
         method: "POST",
@@ -152,24 +184,27 @@ export default async function handler(req, res) {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          model,
-          prompt: prompt || "Detailed digital artwork",
+          model: (process.env.OPENAI_IMAGE_MODEL || "gpt-image-1").trim(),
+          prompt: cleanPrompt || "Detailed digital artwork",
           size: "1024x1024"
         })
       });
+
       const data = await apiRes.json();
-      if (!apiRes.ok) return res.status(apiRes.status).json({ error: data?.error?.message || "OpenAI error" });
+      if (!apiRes.ok) {
+        return res.status(apiRes.status).json({ error: data?.error?.message || `OpenAI HTTP ${apiRes.status}` });
+      }
 
       const item = data?.data?.[0] || {};
-      const outputImageUrl = item.url || (item.b64_json ? `data:image/png;base64,${item.b64_json}` : "");
+      const imgUrl = item.url || (item.b64_json ? `data:image/png;base64,${item.b64_json}` : "");
       return res.status(200).json({
-        resultText: outputImageUrl ? "Image generated via OpenAI." : "Completed via OpenAI.",
-        outputImageUrl
+        resultText: imgUrl ? "Image generated via OpenAI." : "Completed via OpenAI.",
+        outputImageUrl: imgUrl
       });
     }
 
-    return res.status(400).json({ error: "Unknown AI provider." });
+    return res.status(400).json({ error: `Unsupported AI provider: ${target}` });
   } catch (err) {
-    return res.status(500).json({ error: err.message || "Server error" });
+    return res.status(500).json({ error: err?.message || "Internal server error" });
   }
 }
