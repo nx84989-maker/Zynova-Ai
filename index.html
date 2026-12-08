@@ -1656,40 +1656,39 @@
     }
 
     async function executeAIRequest(providerChoice, promptText, attachedItems, onProgress) {
-      const lower = (promptText || "").toLowerCase();
-      let target = providerChoice;
+  onProgress("50%", "Sending request through secure server...");
 
-      if (providerChoice === "auto") {
-        if ((lower.includes("voice") || lower.includes("tts") || lower.includes("speak")) && (ZYNOVA_CONFIG.ELEVENLABS_API_KEY || "").trim()) {
-          target = "elevenlabs";
-        } else if ((lower.includes("upscale") || lower.includes("enhance")) && (ZYNOVA_CONFIG.REPLICATE_API_KEY || "").trim()) {
-          target = "replicate";
-        } else if ((lower.includes("image") || lower.includes("photo") || lower.includes("draw")) && (ZYNOVA_CONFIG.FAL_AI_API_KEY || "").trim()) {
-          target = "fal";
-        } else if ((ZYNOVA_CONFIG.GOOGLE_AI_STUDIO_KEY || "").trim()) {
-          target = "gemini";
-        } else if ((ZYNOVA_CONFIG.FAL_AI_API_KEY || "").trim()) {
-          target = "fal";
-        } else if ((ZYNOVA_CONFIG.REPLICATE_API_KEY || "").trim()) {
-          target = "replicate";
-        } else if ((ZYNOVA_CONFIG.OPENAI_API_KEY || "").trim()) {
-          target = "openai";
-        } else if ((ZYNOVA_CONFIG.ELEVENLABS_API_KEY || "").trim()) {
-          target = "elevenlabs";
-        } else {
-          return {
-            resultText: "No API key configured yet. Add any of your keys in ZYNOVA_CONFIG (lines 548–552)."
-          };
-        }
-      }
+  let imageDataUrl = "";
+  const firstPhoto = attachedItems.find(a => a.type === "photo" && a.url);
+  if (firstPhoto) {
+    try {
+      const img = await blobUrlToBase64(firstPhoto.url);
+      imageDataUrl = img.dataUrl || "";
+    } catch (_) {}
+  }
 
-      if (target === "gemini") return runGeminiAI(promptText, attachedItems, onProgress);
-      if (target === "fal") return runFalAI(promptText, attachedItems, onProgress);
-      if (target === "replicate") return runReplicateAI(promptText, attachedItems, onProgress);
-      if (target === "elevenlabs") return runElevenLabsAI(promptText, onProgress);
-      if (target === "openai") return runOpenAI(promptText, onProgress);
-      throw new Error("Unsupported AI provider.");
-    }
+  const res = await fetch("/api/ai", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      provider: providerChoice,
+      prompt: promptText,
+      imageDataUrl
+    })
+  });
+
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data?.error || `Server error ${res.status}`);
+  }
+
+  return {
+    resultText: data.resultText || "Completed.",
+    outputImageUrl: data.outputImageUrl || "",
+    outputAudioUrl: data.outputAudioUrl || ""
+  };
+}
+
 
     async function startGeneration() {
       if (isGeneratingProject) return;
