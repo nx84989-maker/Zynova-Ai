@@ -1,0 +1,1998 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ZYNOVA AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-grid: #f8fafc;
+      --grid-line: rgba(148, 163, 184, 0.22);
+      --sidebar-w: 112px;
+      --sidebar-collapsed-w: 62px;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --card-bg: rgba(255, 255, 255, 0.96);
+      --border-soft: #e2e8f0;
+      --shadow-soft: 0 12px 30px -10px rgba(15, 23, 42, 0.12);
+      --shadow-float: 0 18px 42px -12px rgba(15, 23, 42, 0.22);
+      --smooth-slow: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--text-main);
+      background-color: var(--bg-grid);
+      background-image:
+        linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+      background-size: 28px 28px;
+      overflow: hidden;
+    }
+
+    /* Strict Login/Sign-Up Lock */
+    .app-shell {
+      display: flex;
+      height: 100dvh;
+      width: 100vw;
+      position: relative;
+      filter: blur(10px);
+      pointer-events: none;
+      user-select: none;
+      transition: filter 0.75s var(--smooth-slow);
+    }
+
+    .app-shell.unlocked {
+      filter: none;
+      pointer-events: auto;
+      user-select: auto;
+    }
+
+    .auth-gate {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.62);
+      backdrop-filter: blur(8px);
+      z-index: 999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .auth-gate.hidden {
+      display: none;
+    }
+
+    .auth-card {
+      width: 100%;
+      max-width: 400px;
+      background: #ffffff;
+      border-radius: 24px;
+      padding: 24px 20px;
+      box-shadow: 0 28px 65px rgba(15, 23, 42, 0.35);
+      animation: slowPop 0.65s var(--smooth-slow);
+    }
+
+    .auth-title { font-size: 20px; font-weight: 800; color: #0f172a; }
+    .auth-sub { font-size: 13px; color: #64748b; margin: 5px 0 16px 0; }
+
+    .auth-field {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid #cbd5e1;
+      font-size: 14px;
+      color: #0f172a;
+      background: #ffffff;
+      margin-bottom: 11px;
+      outline: none;
+    }
+
+    .auth-field:focus { border-color: #0f172a; }
+
+    .auth-submit-btn {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 14px;
+      border: none;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-bottom: 12px;
+    }
+
+    .auth-provider-btn {
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: 14px;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      font-size: 14px;
+      font-weight: 700;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      cursor: pointer;
+      margin-bottom: 10px;
+    }
+
+    .auth-provider-btn.apple {
+      background: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+
+    .auth-msg {
+      font-size: 12px;
+      color: #dc2626;
+      min-height: 18px;
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: var(--sidebar-w);
+      min-width: var(--sidebar-w);
+      background: #ffffff;
+      border-right: 1px solid var(--border-soft);
+      display: flex;
+      flex-direction: column;
+      padding: 10px 6px;
+      gap: 5px;
+      z-index: 30;
+      box-shadow: 4px 0 22px rgba(15, 23, 42, 0.04);
+      transition: width 0.75s var(--smooth-slow), min-width 0.75s var(--smooth-slow);
+    }
+
+    .app-shell.sidebar-compact .sidebar {
+      width: var(--sidebar-collapsed-w);
+      min-width: var(--sidebar-collapsed-w);
+    }
+
+    .sidebar-resize-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 30px;
+      border-radius: 10px;
+      border: 1px solid var(--border-soft);
+      background: #f8fafc;
+      color: #475569;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-bottom: 4px;
+    }
+
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      width: 100%;
+      padding: 9px 8px;
+      border: none;
+      border-radius: 11px;
+      background: transparent;
+      color: #1e293b;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      text-align: left;
+      overflow: hidden;
+      white-space: nowrap;
+      transition: background 0.6s var(--smooth-slow), color 0.6s var(--smooth-slow);
+    }
+
+    .app-shell.sidebar-compact .nav-btn { justify-content: center; padding: 10px 6px; }
+    .app-shell.sidebar-compact .nav-btn span { display: none; }
+    .nav-btn svg { width: 16px; height: 16px; flex-shrink: 0; }
+    .nav-btn:hover { background: #f1f5f9; }
+    .nav-btn.active { background: #0f172a; color: #ffffff; box-shadow: 0 8px 20px rgba(15, 23, 42, 0.2); }
+
+    /* Main Content */
+    .main-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .ad-banner {
+      width: 100%;
+      min-height: 112px;
+      background: linear-gradient(135deg, #34d399 0%, #2dd4bf 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: rgba(15, 23, 42, 0.65);
+      font-size: 19px;
+      font-weight: 500;
+      border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+      flex-shrink: 0;
+    }
+
+    .ad-banner small {
+      font-size: 10px;
+      opacity: 0.68;
+      margin-top: 2px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .views-wrapper {
+      flex: 1;
+      position: relative;
+      overflow-y: auto;
+      padding: 16px 16px 140px 16px;
+      scroll-behavior: smooth;
+    }
+
+    .view-section {
+      display: none;
+      opacity: 0;
+      transform: translateY(16px);
+    }
+
+    .view-section.active {
+      display: block;
+      animation: slowViewIn 0.8s var(--smooth-slow) forwards;
+    }
+
+    @keyframes slowViewIn {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes slowPop {
+      from { opacity: 0; transform: translateY(-6px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* HOME */
+    .home-hero {
+      min-height: calc(100dvh - 280px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 16px 10px;
+    }
+
+    .logo-float-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      animation: logoUpDown 5.4s ease-in-out infinite;
+    }
+
+    @keyframes logoUpDown {
+      0%, 100% { transform: translateY(-10px); }
+      50% { transform: translateY(10px); }
+    }
+
+    .logo-float-box img {
+      width: 170px;
+      max-width: 55vw;
+      height: auto;
+      object-fit: contain;
+      filter: drop-shadow(0 16px 28px rgba(168, 85, 247, 0.24));
+    }
+
+    .welcome-zynova-text {
+      margin-top: 10px;
+      font-size: 17px;
+      font-weight: 700;
+      color: #475569;
+      letter-spacing: 0.02em;
+    }
+
+    .welcome-zynova-text strong {
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      background: linear-gradient(90deg, #7c3aed 0%, #ec4899 50%, #f59e0b 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .quick-key-chip {
+      margin-top: 20px;
+      background: rgba(255, 255, 255, 0.95);
+      border: 1px solid var(--border-soft);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #475569;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: var(--shadow-soft);
+      cursor: pointer;
+    }
+
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; }
+    .status-dot.ready { background: #10b981; }
+
+    /* PROJECTS (No 3-line top button) */
+    .projects-header-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-soft);
+      border-radius: 22px;
+      padding: 14px;
+      box-shadow: var(--shadow-soft);
+      margin-bottom: 14px;
+    }
+
+    .projects-top-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .count-pill {
+      background: #f1f5f9;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+
+    .search-box { position: relative; width: 100%; }
+    .search-box input {
+      width: 100%;
+      padding: 10px 14px 10px 36px;
+      border-radius: 14px;
+      border: 1px solid var(--border-soft);
+      background: #f8fafc;
+      font-size: 13px;
+      color: var(--text-main);
+      outline: none;
+    }
+
+    .search-box svg {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 15px;
+      height: 15px;
+      color: #94a3b8;
+    }
+
+    .empty-project-box {
+      background: var(--card-bg);
+      border: 1px solid var(--border-soft);
+      border-radius: 22px;
+      padding: 22px 16px;
+      text-align: center;
+      color: #64748b;
+      font-size: 14px;
+      box-shadow: var(--shadow-soft);
+    }
+
+    .project-list { display: flex; flex-direction: column; gap: 12px; }
+
+    .project-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-soft);
+      border-radius: 22px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow-soft);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: relative;
+      transition: transform 0.55s var(--smooth-slow), box-shadow 0.55s var(--smooth-slow);
+    }
+
+    .project-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-float); }
+
+    .project-info { min-width: 0; flex: 1; cursor: pointer; }
+    .project-title { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .project-sub { font-size: 13px; color: #475569; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .project-meta { display: flex; align-items: center; gap: 8px; margin-top: 5px; font-size: 11px; color: var(--text-muted); }
+
+    .badge-status { padding: 2px 8px; border-radius: 999px; font-weight: 600; font-size: 10px; }
+    .badge-making { background: #fef3c7; color: #b45309; }
+    .badge-done { background: #dcfce7; color: #15803d; }
+    .badge-error { background: #fee2e2; color: #b91c1c; }
+
+    .menu-trigger {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      border: none;
+      background: #f1f5f9;
+      color: #334155;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .dropdown-menu {
+      position: absolute;
+      right: 14px;
+      top: 52px;
+      width: 165px;
+      background: #ffffff;
+      border: 1px solid var(--border-soft);
+      border-radius: 16px;
+      padding: 6px;
+      box-shadow: var(--shadow-float);
+      z-index: 45;
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .dropdown-menu.open { display: flex; animation: slowPop 0.45s var(--smooth-slow); }
+    .dropdown-item {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 9px 11px;
+      border: none;
+      background: transparent;
+      border-radius: 11px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #1e293b;
+      cursor: pointer;
+      text-align: left;
+    }
+    .dropdown-item:hover { background: #f8fafc; }
+    .dropdown-item.danger { color: #e11d48; }
+
+    /* PROFILE & APIKEYS */
+    .section-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-soft);
+      border-radius: 22px;
+      padding: 18px;
+      box-shadow: var(--shadow-soft);
+      margin-bottom: 14px;
+    }
+
+    .section-card h2 { font-size: 18px; font-weight: 800; margin-bottom: 4px; }
+    .section-card p { font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+
+    .profile-hero { display: flex; align-items: center; gap: 14px; }
+    .avatar-circle {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 14px; }
+    .stat-box { background: #f8fafc; border: 1px solid var(--border-soft); border-radius: 15px; padding: 12px; }
+    .stat-box .label { font-size: 11px; color: var(--text-muted); font-weight: 600; }
+    .stat-box .val { font-size: 16px; font-weight: 800; margin-top: 3px; color: var(--text-main); }
+
+    .tutorial-box {
+      background: linear-gradient(135deg, #f5f3ff 0%, #fdf2f8 100%);
+      border: 1px solid #e9d5ff;
+      border-radius: 22px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    .tutorial-box h3 { font-size: 15px; font-weight: 800; color: #5b21b6; margin-bottom: 8px; }
+    .tutorial-steps { list-style: none; display: flex; flex-direction: column; gap: 7px; font-size: 12.5px; color: #334155; line-height: 1.45; }
+    .tutorial-steps li { display: flex; gap: 8px; align-items: flex-start; }
+    .step-num {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #7c3aed;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .key-item {
+      border: 1px solid var(--border-soft);
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 13px;
+      margin-bottom: 12px;
+    }
+
+    .key-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+
+    .key-provider-name { font-size: 14px; font-weight: 700; }
+    .key-provider-desc { font-size: 11px; color: var(--text-muted); }
+
+    .get-key-link {
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: #0f172a;
+      font-size: 11px;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .key-slot-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .key-slot-label {
+      min-width: 44px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #334155;
+      text-transform: lowercase;
+    }
+
+    .key-slot-row input {
+      flex: 1;
+      padding: 9px 12px;
+      border-radius: 12px;
+      border: 1px solid #cbd5e1;
+      font-size: 12.5px;
+      outline: none;
+      background: #f8fafc;
+      min-width: 0;
+    }
+
+    .add-key-plus-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid #0f172a;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 18px;
+      font-weight: 800;
+      line-height: 1;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .btn-primary {
+      background: #0f172a;
+      color: #ffffff;
+      border: none;
+      border-radius: 14px;
+      padding: 11px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* BOTTOM PROMPT BAR */
+    .bottom-dock {
+      position: fixed;
+      left: var(--sidebar-w);
+      right: 0;
+      bottom: 0;
+      padding: 10px 14px 14px 14px;
+      background: linear-gradient(to top, rgba(248, 250, 252, 0.96) 72%, rgba(248, 250, 252, 0));
+      z-index: 35;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      pointer-events: none;
+      transition: left 0.75s var(--smooth-slow);
+    }
+
+    .app-shell.sidebar-compact .bottom-dock { left: var(--sidebar-collapsed-w); }
+
+    .making-banner {
+      pointer-events: auto;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+      display: none;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    .making-banner.show { display: inline-flex; animation: slowPop 0.6s var(--smooth-slow); }
+    .pulse-ring { width: 9px; height: 9px; border-radius: 50%; background: #38d39f; }
+
+    .attachment-chip {
+      pointer-events: auto;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 11.5px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      box-shadow: var(--shadow-soft);
+    }
+
+    .attachment-chip.show { display: inline-flex; }
+
+    .prompt-bar {
+      pointer-events: auto;
+      width: 100%;
+      max-width: 680px;
+      background: #ffffff;
+      border: 1px solid var(--border-soft);
+      border-radius: 18px;
+      padding: 7px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+    }
+
+    .tool-icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 12px;
+      border: none;
+      background: #f8fafc;
+      color: #475569;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .prompt-bar input {
+      flex: 1;
+      border: none;
+      outline: none;
+      font-size: 13.5px;
+      color: var(--text-main);
+      background: transparent;
+      min-width: 0;
+    }
+
+    .start-btn {
+      background: #0f172a;
+      color: #ffffff;
+      border: none;
+      border-radius: 13px;
+      padding: 8px 14px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* ASSETS BOTTOM SHEET */
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.46);
+      backdrop-filter: blur(4px);
+      z-index: 70;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .sheet-backdrop.open { display: flex; }
+
+    .assets-sheet {
+      width: 100%;
+      max-width: 640px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: #ffffff;
+      border-top-left-radius: 26px;
+      border-top-right-radius: 26px;
+      padding: 16px 18px 22px 18px;
+      box-shadow: 0 -14px 42px rgba(15, 23, 42, 0.22);
+      animation: sheetSlideUp 0.65s var(--smooth-slow);
+    }
+
+    @keyframes sheetSlideUp {
+      from { transform: translateY(100%); opacity: 0.65; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .sheet-handle { width: 38px; height: 4px; border-radius: 999px; background: #cbd5e1; margin: 0 auto 12px auto; }
+
+    .assets-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 12px 0; }
+    .asset-tile {
+      border: 1px solid var(--border-soft);
+      background: #f8fafc;
+      border-radius: 14px;
+      padding: 10px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #334155;
+      cursor: pointer;
+    }
+
+    .asset-tile.voice-tile { background: #fff1f2; border-color: #fecdd3; color: #e11d48; }
+
+    .recorder-card {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 18px;
+      padding: 14px;
+      margin: 10px 0 12px 0;
+      display: none;
+    }
+
+    .recorder-card.show { display: block; animation: slowPop 0.5s var(--smooth-slow); }
+
+    .wave-flow-box {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 12px;
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 54px;
+    }
+
+    .wave-bar { width: 4px; height: 14px; border-radius: 999px; background: #0f172a; }
+    .wave-flow-box.active .wave-bar { animation: wavePulse 0.9s ease-in-out infinite; }
+    .wave-flow-box.active .wave-bar:nth-child(2n) { animation-delay: 0.15s; }
+    .wave-flow-box.active .wave-bar:nth-child(3n) { animation-delay: 0.3s; }
+    .wave-flow-box.active .wave-bar:nth-child(4n) { animation-delay: 0.45s; }
+
+    @keyframes wavePulse {
+      0%, 100% { height: 10px; }
+      50% { height: 34px; }
+    }
+
+    .recorder-controls { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 12px; }
+    .rec-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f172a;
+      font-weight: 800;
+      font-size: 13px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+    .rec-btn.stop { background: #e11d48; color: #ffffff; border: none; width: 48px; height: 48px; }
+
+    .selected-thumbs-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 12px 0; }
+    .thumb-box {
+      position: relative;
+      width: 64px;
+      height: 64px;
+      border-radius: 14px;
+      border: 1px solid #cbd5e1;
+      background: #fffbeb;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+      font-size: 10px;
+      font-weight: 800;
+      color: #d97706;
+      text-align: center;
+      padding: 4px;
+      cursor: pointer;
+    }
+
+    .thumb-box.selected-ring { border: 2px solid #0f172a; }
+    .thumb-box img { width: 100%; height: 100%; object-fit: cover; }
+
+    .thumb-remove-x {
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #0f172a;
+      color: #ffffff;
+      border: none;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      line-height: 1;
+    }
+
+    .media-detail-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 18px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .media-detail-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
+    .media-detail-name { font-size: 13px; font-weight: 700; color: #0f172a; word-break: break-all; }
+    .hide-link-btn { border: none; background: none; color: #64748b; font-size: 12px; font-weight: 600; cursor: pointer; flex-shrink: 0; }
+
+    .media-detail-box img,
+    .media-detail-box video {
+      width: 100%;
+      max-height: 270px;
+      object-fit: contain;
+      background: #000000;
+      border-radius: 12px;
+      display: block;
+    }
+
+    .media-detail-box audio { width: 100%; margin-top: 4px; }
+
+    /* PREVIEW MODAL */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.48);
+      backdrop-filter: blur(6px);
+      z-index: 65;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      width: 100%;
+      max-width: 430px;
+      max-height: 86dvh;
+      overflow-y: auto;
+      background: #ffffff;
+      border-radius: 26px;
+      padding: 20px;
+      box-shadow: 0 24px 55px rgba(15, 23, 42, 0.28);
+      animation: slowPop 0.6s var(--smooth-slow);
+    }
+
+    .preview-box { background: #f8fafc; border: 1px solid var(--border-soft); border-radius: 16px; padding: 12px; margin-top: 12px; }
+    .preview-label { font-size: 10.5px; font-weight: 800; letter-spacing: 0.06em; color: #64748b; text-transform: uppercase; margin-bottom: 6px; }
+    .preview-media { width: 100%; border-radius: 12px; margin-top: 6px; display: block; }
+  </style>
+</head>
+<body>
+
+  <!-- MANDATORY LOGIN / SIGN UP LOCK -->
+  <div class="auth-gate" id="authGate">
+    <div class="auth-card">
+      <div class="auth-title">Login / Sign Up</div>
+      <div class="auth-sub">Please log in or sign up to access Zynova AI Workspace</div>
+
+      <input type="email" class="auth-field" id="authEmail" placeholder="Email" autocomplete="email" />
+      <input type="password" class="auth-field" id="authPassword" placeholder="Password" autocomplete="current-password" />
+      <div class="auth-msg" id="authMsg"></div>
+
+      <button type="button" class="auth-submit-btn" id="btnEmailAuth">Login / Sign Up</button>
+
+      <button type="button" class="auth-provider-btn" id="btnGoogleAuth">
+        <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.7 14.8 1 12 1 7.4 1 3.5 3.6 1.6 7.4l3.7 2.8C6.2 7.2 8.9 5 12 5z"/><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6l3.7 2.9c2.2-2 3.7-5 3.7-8.7z"/><path fill="#FBBC05" d="M5.3 14.8c-.2-.8-.4-1.6-.4-2.5s.2-1.7.4-2.5L1.6 7C.6 9 0 11.2 0 13.5s.6 4.5 1.6 6.5l3.7-2.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3.1 0-5.8-2.1-6.7-5l-3.7 2.8C3.5 21 7.4 24 12 24z"/></svg>
+        <span>Continue with Google</span>
+      </button>
+
+      <button type="button" class="auth-provider-btn apple" id="btnAppleAuth">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/></svg>
+        <span>Continue with Apple</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- MAIN APP SHELL -->
+  <div class="app-shell" id="appShell">
+    <aside class="sidebar">
+      <button type="button" class="sidebar-resize-btn" id="sidebarToggleBtn" title="Resize Sidebar">↔ Resize</button>
+
+      <button type="button" class="nav-btn active" data-view="home">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l9 8h-3v9h-5v-6H11v6H6v-9H3l9-8z"/></svg>
+        <span>HOME</span>
+      </button>
+      <button type="button" class="nav-btn" data-view="projects">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h6l2 2h8a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2V6a2 2 0 012-2z"/></svg>
+        <span>PROJECTS</span>
+      </button>
+      <button type="button" class="nav-btn" data-view="profile">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 12a5 5 0 100-10 5 5 0 000 10zm0 2c-4.42 0-8 2.24-8 5v2h16v-2c0-2.76-3.58-5-8-5z"/></svg>
+        <span>PROFILE</span>
+      </button>
+      <button type="button" class="nav-btn" data-view="apikeys">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 14a5 5 0 114.58-7H22v4h-2v3h-3v-3h-5.42A5 5 0 017 14zm0-7a2 2 0 100 4 2 2 0 000-4z"/></svg>
+        <span>APIKEYS</span>
+      </button>
+    </aside>
+
+    <main class="main-area">
+      <header class="ad-banner" id="adSlot">
+        <span>Advertisement</span>
+        <small>Ad Space • Zynova AI</small>
+      </header>
+
+      <div class="views-wrapper">
+        <!-- HOME -->
+        <section class="view-section active" id="view-home">
+          <div class="home-hero">
+            <div class="logo-float-box">
+              <img src="https://i.ibb.co.com/9kxd2PQM/AIRetouch-20261209-195310410.png" alt="Zynova AI Logo" />
+              <div class="welcome-zynova-text">welcome to <strong>ZYNOVA AI</strong></div>
+            </div>
+
+            <div class="quick-key-chip" id="homeKeyChip">
+              <span class="status-dot" id="homeKeyDot"></span>
+              <span id="homeKeyText">Tap to add API Keys</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- PROJECTS -->
+        <section class="view-section" id="view-projects">
+          <div class="projects-header-card">
+            <div class="projects-top-row">
+              <span>Projects</span>
+              <span class="count-pill" id="projectCount">0</span>
+            </div>
+            <div class="search-box">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+              <input type="text" id="projectSearch" placeholder="Search project (e.g. 1, 2, a...)" />
+            </div>
+          </div>
+
+          <div class="empty-project-box" id="emptyProjectBox">No projects yet.</div>
+          <div class="project-list" id="projectList"></div>
+        </section>
+
+        <!-- PROFILE -->
+        <section class="view-section" id="view-profile">
+          <div class="section-card">
+            <div class="profile-hero">
+              <div class="avatar-circle" id="profileAvatar">U</div>
+              <div>
+                <h2 id="profileUserId">user1</h2>
+                <p id="profileEmail">Not logged in</p>
+              </div>
+            </div>
+
+            <div class="stat-grid">
+              <div class="stat-box">
+                <div class="label">User Number</div>
+                <div class="val" id="statUserNum">#1</div>
+              </div>
+              <div class="stat-box">
+                <div class="label">Total API Keys</div>
+                <div class="val" id="statKeyCount">0</div>
+              </div>
+              <div class="stat-box">
+                <div class="label">Total Projects</div>
+                <div class="val" id="statProjectCount">0</div>
+              </div>
+              <div class="stat-box">
+                <div class="label">Saved Keys Count</div>
+                <div class="val" id="statSavedKeysTotal">0 Keys</div>
+              </div>
+            </div>
+
+            <div style="margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" class="btn-primary" id="switchAccountBtn">Switch Account / Log Out</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- APIKEYS (key1 + '+' adds key2, key3... and NO Clear button) -->
+        <section class="view-section" id="view-apikeys">
+          <div class="tutorial-box">
+            <h3>How to Get & Use API Keys (Tutorial)</h3>
+            <ul class="tutorial-steps">
+              <li><span class="step-num">1</span><span>No membership is needed. Bring your own API keys for whatever AI you want to use.</span></li>
+              <li><span class="step-num">2</span><span>Tap <b>+</b> to add <b>key2</b>, <b>key3</b>, and more whenever needed.</span></li>
+              <li><span class="step-num">3</span><span>Tap <b>Save All Keys</b> to store your keys safely.</span></li>
+            </ul>
+          </div>
+
+          <div class="section-card">
+            <h2>API Keys</h2>
+            <p style="margin-bottom: 12px;">Stored safely in your browser and sent per request.</p>
+
+            <div id="dynamicProvidersContainer"></div>
+
+            <button type="button" class="btn-primary" style="width: 100%; margin-top: 8px;" id="saveKeysBtn">Save All Keys</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- BOTTOM PROMPT BAR -->
+      <div class="bottom-dock">
+        <div class="making-banner" id="makingBanner">
+          <span class="pulse-ring"></span>
+          <span>AI is making, go to Projects to see results</span>
+        </div>
+
+        <div class="attachment-chip" id="attachmentChip">
+          <span id="attachmentChipText">0 attachment</span>
+          <button type="button" style="border:none;background:none;font-weight:800;cursor:pointer;color:#ef4444;" id="clearDockChipBtn">×</button>
+        </div>
+
+        <div class="prompt-bar">
+          <input type="file" id="photoFileInput" accept="image/*" multiple hidden />
+          <input type="file" id="cameraFileInput" accept="image/*" capture="environment" hidden />
+          <input type="file" id="videoFileInput" accept="video/*" multiple hidden />
+          <input type="file" id="audioFileInput" accept="audio/*" multiple hidden />
+
+          <button type="button" class="tool-icon-btn" id="openAssetsBtn" title="Assets & Media">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+              <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+          </button>
+
+          <input type="text" id="promptInput" placeholder="Make anything........" />
+
+          <button type="button" class="start-btn" id="startGenerateBtn">Start</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ASSETS & MEDIA BOTTOM SHEET -->
+  <div class="sheet-backdrop" id="assetsSheet">
+    <div class="assets-sheet">
+      <div class="sheet-handle"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="font-size:16px;font-weight:800;">Assets & Media</h3>
+        <button type="button" class="menu-trigger" id="closeAssetsBtn">✕</button>
+      </div>
+
+      <div class="assets-grid">
+        <button type="button" class="asset-tile" id="pickPhotoBtn"><span>🖼️</span><span>Add photo</span></button>
+        <button type="button" class="asset-tile" id="pickCameraBtn"><span>📷</span><span>Open camera</span></button>
+        <button type="button" class="asset-tile" id="pickVideoBtn"><span>🎬</span><span>Add video</span></button>
+        <button type="button" class="asset-tile" id="pickAudioBtn"><span>🎵</span><span>Add voice</span></button>
+        <button type="button" class="asset-tile voice-tile" id="startVoiceRecBtn"><span>🎤</span><span>Start voice</span></button>
+      </div>
+
+      <div class="recorder-card" id="recorderPanel">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:13px;font-weight:700;color:#0f172a;" id="recStatusLabel">● Recording Voice...</span>
+          <span style="font-size:13px;font-weight:800;color:#e11d48;" id="recTimer">00:00</span>
+        </div>
+
+        <div class="wave-flow-box active" id="waveFlowBox">
+          <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+          <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+          <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+          <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+          <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+          <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+          <div class="wave-bar"></div><div class="wave-bar"></div>
+        </div>
+
+        <div class="recorder-controls">
+          <button type="button" class="rec-btn" id="pauseResumeRecBtn" title="Pause / Resume">❚❚</button>
+          <button type="button" class="rec-btn stop" id="stopRecBtn" title="Stop Recording">■</button>
+        </div>
+      </div>
+
+      <div class="recorder-card" id="recordedPreviewBox">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <span style="font-size:12px;font-weight:700;color:#334155;" id="recordedFileLabel">voice.webm</span>
+          <span style="font-size:11.5px;font-weight:700;color:#10b981;">Preview Ready</span>
+        </div>
+        <audio controls style="width:100%;" id="recordedAudioPlayer"></audio>
+        <div style="display:flex;gap:8px;margin-top:10px;justify-content:flex-end;">
+          <button type="button" class="btn-secondary" style="padding:8px 14px;color:#e11d48;" id="deleteRecordedVoiceBtn">Delete</button>
+          <button type="button" class="btn-primary" style="padding:8px 16px;" id="addRecordedVoiceBtn">Add</button>
+        </div>
+      </div>
+
+      <div id="selectionSection" style="display:none;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:13px;font-weight:800;" id="selectionHeaderCount">0 attachments</span>
+          <button type="button" style="border:none;background:none;color:#2563eb;font-size:12px;font-weight:700;cursor:pointer;" id="clearAllSelectedBtn">Clear All</button>
+        </div>
+        <div class="selected-thumbs-row" id="selectedThumbsRow"></div>
+      </div>
+
+      <div class="media-detail-card" id="mediaDetailCard" style="display:none;">
+        <div class="media-detail-top">
+          <span class="media-detail-name" id="mediaDetailName">574755765899999.mp4</span>
+          <button type="button" class="hide-link-btn" id="hideMediaDetailBtn">Hide</button>
+        </div>
+        <div class="media-detail-box" id="mediaDetailBox"></div>
+      </div>
+
+      <div id="emptyAssetNote" style="font-size:12px;color:#64748b;text-align:center;margin:8px 0 12px 0;">
+        No media added yet. Pick photo, video, or voice above.
+      </div>
+
+      <button type="button" class="btn-primary" style="width:100%;" id="useSelectionBtn">
+        Use Selection <span id="useSelectionBadge">0</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- PROJECT PREVIEW MODAL -->
+  <div class="modal-backdrop" id="previewModal">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+        <div>
+          <h3 id="previewTitle" style="font-size:17px;font-weight:800;">Project Result</h3>
+          <small id="previewTime" style="color:#64748b;font-size:11px;">Just now</small>
+        </div>
+        <button type="button" class="menu-trigger" id="closePreviewBtn">✕</button>
+      </div>
+
+      <div class="preview-box">
+        <div class="preview-label">AI Generated Result</div>
+        <div id="previewResultBody" style="font-size:13.5px;line-height:1.55;white-space:pre-wrap;"></div>
+      </div>
+
+      <div class="preview-box">
+        <div class="preview-label">Prompt & Information</div>
+        <div id="previewPromptText" style="font-size:13px;color:#334155;"></div>
+        <div id="previewAttachmentBox" style="margin-top:8px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_AUTH = "zynova_auth_session_v4";
+    const STORAGE_USER_COUNTER = "zynova_user_seq_counter_v4";
+    const STORAGE_ACCOUNT_MAP = "zynova_account_seq_map_v4";
+    const STORAGE_KEYS = "zynova_multi_api_keys_v4";
+    const STORAGE_PROJECTS = "zynova_projects_v4";
+
+    const PROVIDERS = [
+      { id: "gemini", name: "Google Gemini API Key", desc: "Text, Chat & Vision", placeholder: "AIzaSy...", url: "https://aistudio.google.com/app/apikey" },
+      { id: "fal", name: "fal.ai API Key", desc: "Image Generation & Edits", placeholder: "fal_...", url: "https://fal.ai/dashboard/keys" },
+      { id: "replicate", name: "Replicate API Key", desc: "Image & Style Models", placeholder: "r8_...", url: "https://replicate.com/account/api-tokens" },
+      { id: "elevenlabs", name: "ElevenLabs API Key", desc: "Voice & Text-to-Speech", placeholder: "sk_...", url: "https://elevenlabs.io/app/settings/api-keys" },
+      { id: "openai", name: "OpenAI API Key", desc: "GPT & Image Generation", placeholder: "sk-proj-...", url: "https://platform.openai.com/api-keys" }
+    ];
+
+    let apiKeysStore = {};
+    let draftAttachments = [];
+    let finalAttachments = [];
+    let activeDetailId = null;
+
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let recInterval = null;
+    let recSeconds = 0;
+    let isRecPaused = false;
+    let tempRecordedAudio = null;
+
+    document.addEventListener("DOMContentLoaded", () => {
+      initApiKeysStore();
+      renderApiKeyProviders();
+      bindEvents();
+      checkAuthGate();
+      updateKeyStats();
+      renderProjects();
+    });
+
+    function generateNumericFileName(ext) {
+      const randPart = String(Math.floor(100000000 + Math.random() * 900000000));
+      const timePart = String(Date.now()).slice(-5);
+      return `${randPart}${timePart}.${ext}`;
+    }
+
+    function bindEvents() {
+      document.getElementById("btnEmailAuth").addEventListener("click", handleEmailLogin);
+      document.getElementById("btnGoogleAuth").addEventListener("click", () => handleSocialLogin("Google"));
+      document.getElementById("btnAppleAuth").addEventListener("click", () => handleSocialLogin("Apple"));
+      document.getElementById("switchAccountBtn").addEventListener("click", logoutToGate);
+
+      document.getElementById("sidebarToggleBtn").addEventListener("click", () => {
+        document.getElementById("appShell").classList.toggle("sidebar-compact");
+      });
+
+      document.querySelectorAll(".nav-btn").forEach(btn => {
+        btn.addEventListener("click", () => switchView(btn.dataset.view));
+      });
+
+      document.getElementById("homeKeyChip").addEventListener("click", () => switchView("apikeys"));
+      document.getElementById("makingBanner").addEventListener("click", () => switchView("projects"));
+
+      document.getElementById("saveKeysBtn").addEventListener("click", saveAllApiKeys);
+      document.getElementById("projectSearch").addEventListener("input", renderProjects);
+
+      document.getElementById("promptInput").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") startGeneration();
+      });
+      document.getElementById("startGenerateBtn").addEventListener("click", startGeneration);
+      document.getElementById("clearDockChipBtn").addEventListener("click", clearFinalAttachments);
+
+      document.getElementById("openAssetsBtn").addEventListener("click", openAssetsSheet);
+      document.getElementById("closeAssetsBtn").addEventListener("click", closeAssetsSheet);
+      document.getElementById("assetsSheet").addEventListener("click", (e) => {
+        if (e.target.id === "assetsSheet") closeAssetsSheet();
+      });
+
+      document.getElementById("pickPhotoBtn").addEventListener("click", () => document.getElementById("photoFileInput").click());
+      document.getElementById("pickCameraBtn").addEventListener("click", () => document.getElementById("cameraFileInput").click());
+      document.getElementById("pickVideoBtn").addEventListener("click", () => document.getElementById("videoFileInput").click());
+      document.getElementById("pickAudioBtn").addEventListener("click", () => document.getElementById("audioFileInput").click());
+
+      document.getElementById("photoFileInput").addEventListener("change", (e) => onFilesPicked(e, "image"));
+      document.getElementById("cameraFileInput").addEventListener("change", (e) => onFilesPicked(e, "image"));
+      document.getElementById("videoFileInput").addEventListener("change", (e) => onFilesPicked(e, "video"));
+      document.getElementById("audioFileInput").addEventListener("change", (e) => onFilesPicked(e, "audio"));
+
+      document.getElementById("startVoiceRecBtn").addEventListener("click", startVoiceRecording);
+      document.getElementById("pauseResumeRecBtn").addEventListener("click", togglePauseResumeRecording);
+      document.getElementById("stopRecBtn").addEventListener("click", stopVoiceRecording);
+      document.getElementById("deleteRecordedVoiceBtn").addEventListener("click", deleteRecordedVoice);
+      document.getElementById("addRecordedVoiceBtn").addEventListener("click", addRecordedVoiceToSelection);
+
+      document.getElementById("clearAllSelectedBtn").addEventListener("click", () => {
+        draftAttachments = [];
+        activeDetailId = null;
+        renderDraftAttachments();
+      });
+
+      document.getElementById("hideMediaDetailBtn").addEventListener("click", () => {
+        activeDetailId = null;
+        renderMediaDetailCard();
+      });
+
+      document.getElementById("useSelectionBtn").addEventListener("click", useDraftSelection);
+
+      document.getElementById("closePreviewBtn").addEventListener("click", closePreviewModal);
+      document.getElementById("previewModal").addEventListener("click", (e) => {
+        if (e.target.id === "previewModal") closePreviewModal();
+      });
+
+      document.addEventListener("click", () => {
+        document.querySelectorAll(".dropdown-menu").forEach(m => m.classList.remove("open"));
+      });
+    }
+
+    // Sequential user1, user2, user3... ID assignment per account
+    function getOrAssignUserNumber(accountKey) {
+      let map = {};
+      try { map = JSON.parse(localStorage.getItem(STORAGE_ACCOUNT_MAP) || "{}"); }
+      catch { map = {}; }
+
+      if (map[accountKey]) return map[accountKey];
+
+      let counter = parseInt(localStorage.getItem(STORAGE_USER_COUNTER) || "0", 10);
+      if (isNaN(counter) || counter < 0) counter = 0;
+      counter += 1;
+
+      localStorage.setItem(STORAGE_USER_COUNTER, String(counter));
+      map[accountKey] = counter;
+      localStorage.setItem(STORAGE_ACCOUNT_MAP, JSON.stringify(map));
+      return counter;
+    }
+
+    function getSession() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_AUTH) || "null"); }
+      catch { return null; }
+    }
+
+    function checkAuthGate() {
+      const session = getSession();
+      const gate = document.getElementById("authGate");
+      const shell = document.getElementById("appShell");
+
+      if (session && session.loggedIn === true) {
+        gate.classList.add("hidden");
+        shell.classList.add("unlocked");
+        applyProfileSession(session);
+      } else {
+        gate.classList.remove("hidden");
+        shell.classList.remove("unlocked");
+      }
+    }
+
+    function handleEmailLogin() {
+      const email = document.getElementById("authEmail").value.trim();
+      const pass = document.getElementById("authPassword").value.trim();
+      const msg = document.getElementById("authMsg");
+
+      if (!email || !pass) {
+        msg.textContent = "Please enter both Email and Password.";
+        return;
+      }
+      msg.textContent = "";
+      saveSession("email:" + email.toLowerCase(), email, "Email Account");
+    }
+
+    function handleSocialLogin(provider) {
+      const typedEmail = document.getElementById("authEmail").value.trim();
+      const label = typedEmail || `${provider} Account`;
+      const accountKey = `${provider.toLowerCase()}:${label.toLowerCase()}`;
+      document.getElementById("authMsg").textContent = "";
+      saveSession(accountKey, label, provider);
+    }
+
+    function saveSession(accountKey, label, provider) {
+      const num = getOrAssignUserNumber(accountKey);
+      const session = {
+        loggedIn: true,
+        userNumber: num,
+        userId: "user" + num,
+        label,
+        provider
+      };
+      localStorage.setItem(STORAGE_AUTH, JSON.stringify(session));
+      checkAuthGate();
+    }
+
+    function logoutToGate() {
+      localStorage.setItem(STORAGE_AUTH, JSON.stringify({ loggedIn: false }));
+      document.getElementById("authPassword").value = "";
+      checkAuthGate();
+    }
+
+    function applyProfileSession(session) {
+      document.getElementById("profileUserId").textContent = session.userId;
+      document.getElementById("profileEmail").textContent = session.label;
+      document.getElementById("statUserNum").textContent = "#" + session.userNumber;
+      document.getElementById("profileAvatar").textContent = "U" + session.userNumber;
+    }
+
+    function switchView(viewName) {
+      document.querySelectorAll(".nav-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.view === viewName);
+      });
+      document.querySelectorAll(".view-section").forEach(sec => {
+        sec.classList.toggle("active", sec.id === `view-${viewName}`);
+      });
+      if (viewName === "projects") renderProjects();
+      if (viewName === "profile") updateKeyStats();
+    }
+
+    // Multi-key slots: key1, key2, key3...
+    function initApiKeysStore() {
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem(STORAGE_KEYS) || "null"); }
+      catch { saved = null; }
+
+      if (saved && typeof saved === "object") {
+        apiKeysStore = saved;
+      } else {
+        apiKeysStore = {};
+      }
+
+      PROVIDERS.forEach(p => {
+        if (!Array.isArray(apiKeysStore[p.id]) || apiKeysStore[p.id].length === 0) {
+          apiKeysStore[p.id] = [""];
+        }
+      });
+    }
+
+    function renderApiKeyProviders() {
+      const container = document.getElementById("dynamicProvidersContainer");
+      container.innerHTML = PROVIDERS.map(p => {
+        const list = apiKeysStore[p.id] || [""];
+        const slotsHtml = list.map((val, idx) => `
+          <div class="key-slot-row">
+            <span class="key-slot-label">key${idx + 1}</span>
+            <input
+              type="password"
+              value="${escapeHtml(val)}"
+              placeholder="${p.placeholder}"
+              oninput="updateKeySlotValue('${p.id}', ${idx}, this.value)"
+            />
+            ${idx === list.length - 1 ? `<button type="button" class="add-key-plus-btn" onclick="addNewKeySlot('${p.id}')" title="Add next key">+</button>` : ""}
+          </div>
+        `).join("");
+
+        return `
+          <div class="key-item">
+            <div class="key-item-top">
+              <div>
+                <div class="key-provider-name">${p.name}</div>
+                <div class="key-provider-desc">${p.desc}</div>
+              </div>
+              <a class="get-key-link" href="${p.url}" target="_blank" rel="noopener">Get Key ↗</a>
+            </div>
+            ${slotsHtml}
+          </div>
+        `;
+      }).join("");
+    }
+
+    function updateKeySlotValue(providerId, idx, val) {
+      if (!Array.isArray(apiKeysStore[providerId])) apiKeysStore[providerId] = [""];
+      apiKeysStore[providerId][idx] = val;
+    }
+
+    function addNewKeySlot(providerId) {
+      if (!Array.isArray(apiKeysStore[providerId])) apiKeysStore[providerId] = [""];
+      apiKeysStore[providerId].push("");
+      renderApiKeyProviders();
+      updateKeyStats();
+    }
+
+    function saveAllApiKeys() {
+      localStorage.setItem(STORAGE_KEYS, JSON.stringify(apiKeysStore));
+      updateKeyStats();
+      alert("Saved successfully!");
+    }
+
+    function getFlattenedKeys() {
+      const flat = {};
+      PROVIDERS.forEach(p => {
+        const arr = (apiKeysStore[p.id] || []).map(s => (s || "").trim()).filter(Boolean);
+        flat[p.id] = arr[0] || "";
+        flat[p.id + "_all"] = arr;
+      });
+      return flat;
+    }
+
+    function updateKeyStats() {
+      let totalFilled = 0;
+      PROVIDERS.forEach(p => {
+        totalFilled += (apiKeysStore[p.id] || []).filter(s => (s || "").trim().length > 0).length;
+      });
+
+      document.getElementById("statKeyCount").textContent = String(totalFilled);
+      document.getElementById("statSavedKeysTotal").textContent = `${totalFilled} Keys`;
+
+      const dot = document.getElementById("homeKeyDot");
+      const txt = document.getElementById("homeKeyText");
+      if (totalFilled > 0) {
+        dot.classList.add("ready");
+        txt.textContent = `${totalFilled} API Key(s) saved`;
+      } else {
+        dot.classList.remove("ready");
+        txt.textContent = "Tap to add API Keys";
+      }
+    }
+
+    // Assets & Media Sheet
+    function openAssetsSheet() {
+      draftAttachments = finalAttachments.map(item => ({ ...item }));
+      activeDetailId = draftAttachments.length ? draftAttachments[draftAttachments.length - 1].id : null;
+      tempRecordedAudio = null;
+      document.getElementById("recordedPreviewBox").classList.remove("show");
+      renderDraftAttachments();
+      document.getElementById("assetsSheet").classList.add("open");
+    }
+
+    function closeAssetsSheet() {
+      if (mediaRecorder && mediaRecorder.state !== "inactive") {
+        try { mediaRecorder.stop(); } catch {}
+      }
+      clearInterval(recInterval);
+      document.getElementById("recorderPanel").classList.remove("show");
+      document.getElementById("assetsSheet").classList.remove("open");
+    }
+
+    function onFilesPicked(e, type) {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+
+      files.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+          if (type === "image") {
+            const img = new Image();
+            img.onload = () => {
+              const canvas = document.createElement("canvas");
+              const maxDim = 960;
+              let w = img.width, h = img.height;
+              if (w > maxDim || h > maxDim) {
+                if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+                else { w = Math.round((w * maxDim) / h); h = maxDim; }
+              }
+              canvas.width = w;
+              canvas.height = h;
+              canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+              const newItem = {
+                id: "att_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+                type: "image",
+                name: generateNumericFileName("jpg"),
+                dataUrl: canvas.toDataURL("image/jpeg", 0.85)
+              };
+              draftAttachments.push(newItem);
+              activeDetailId = newItem.id;
+              renderDraftAttachments();
+            };
+            img.src = evt.target.result;
+          } else {
+            const ext = type === "video" ? "mp4" : "webm";
+            const newItem = {
+              id: "att_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+              type,
+              name: generateNumericFileName(ext),
+              dataUrl: evt.target.result
+            };
+            draftAttachments.push(newItem);
+            activeDetailId = newItem.id;
+            renderDraftAttachments();
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+      e.target.value = "";
+    }
+
+    async function startVoiceRecording() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioChunks = [];
+        recSeconds = 0;
+        isRecPaused = false;
+        tempRecordedAudio = null;
+        document.getElementById("recordedPreviewBox").classList.remove("show");
+
+        mediaRecorder = new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = (ev) => {
+          if (ev.data.size > 0) audioChunks.push(ev.data);
+        };
+
+        mediaRecorder.onstop = () => {
+          stream.getTracks().forEach(t => t.stop());
+          clearInterval(recInterval);
+          document.getElementById("recorderPanel").classList.remove("show");
+          document.getElementById("waveFlowBox").classList.remove("active");
+
+          const blob = new Blob(audioChunks, { type: "audio/webm" });
+          const reader = new FileReader();
+          reader.onload = (evt) => {
+            const voiceName = generateNumericFileName("webm");
+            tempRecordedAudio = {
+              id: "voice_" + Date.now(),
+              type: "audio",
+              name: voiceName,
+              dataUrl: evt.target.result
+            };
+            document.getElementById("recordedFileLabel").textContent = voiceName;
+            document.getElementById("recordedAudioPlayer").src = evt.target.result;
+            document.getElementById("recordedPreviewBox").classList.add("show");
+          };
+          reader.readAsDataURL(blob);
+        };
+
+        mediaRecorder.start();
+        document.getElementById("recStatusLabel").textContent = "● Recording Voice...";
+        document.getElementById("pauseResumeRecBtn").textContent = "❚❚";
+        document.getElementById("recTimer").textContent = "00:00";
+        document.getElementById("waveFlowBox").classList.add("active");
+        document.getElementById("recorderPanel").classList.add("show");
+
+        recInterval = setInterval(() => {
+          if (!isRecPaused) {
+            recSeconds++;
+            document.getElementById("recTimer").textContent = formatTime(recSeconds);
+          }
+        }, 1000);
+      } catch {
+        alert("Microphone permission is needed to record voice.");
+      }
+    }
+
+    function togglePauseResumeRecording() {
+      if (!mediaRecorder) return;
+      if (mediaRecorder.state === "recording") {
+        mediaRecorder.pause();
+        isRecPaused = true;
+        document.getElementById("recStatusLabel").textContent = "❚❚ Paused";
+        document.getElementById("pauseResumeRecBtn").textContent = "▶";
+        document.getElementById("waveFlowBox").classList.remove("active");
+      } else if (mediaRecorder.state === "paused") {
+        mediaRecorder.resume();
+        isRecPaused = false;
+        document.getElementById("recStatusLabel").textContent = "● Recording Voice...";
+        document.getElementById("pauseResumeRecBtn").textContent = "❚❚";
+        document.getElementById("waveFlowBox").classList.add("active");
+      }
+    }
+
+    function stopVoiceRecording() {
+      if (mediaRecorder && mediaRecorder.state !== "inactive") {
+        mediaRecorder.stop();
+      }
+    }
+
+    function deleteRecordedVoice() {
+      tempRecordedAudio = null;
+      document.getElementById("recordedAudioPlayer").src = "";
+      document.getElementById("recordedPreviewBox").classList.remove("show");
+    }
+
+    function addRecordedVoiceToSelection() {
+      if (!tempRecordedAudio) return;
+      draftAttachments.push(tempRecordedAudio);
+      activeDetailId = tempRecordedAudio.id;
+      tempRecordedAudio = null;
+      document.getElementById("recordedAudioPlayer").src = "";
+      document.getElementById("recordedPreviewBox").classList.remove("show");
+      renderDraftAttachments();
+    }
+
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, "0");
+      const s = String(sec % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    function renderDraftAttachments() {
+      const sec = document.getElementById("selectionSection");
+      const emptyNote = document.getElementById("emptyAssetNote");
+      const headerCount = document.getElementById("selectionHeaderCount");
+      const thumbsRow = document.getElementById("selectedThumbsRow");
+      const badge = document.getElementById("useSelectionBadge");
+
+      badge.textContent = draftAttachments.length;
+      if (!draftAttachments.length) {
+        sec.style.display = "none";
+        emptyNote.style.display = "block";
+        thumbsRow.innerHTML = "";
+        activeDetailId = null;
+        renderMediaDetailCard();
+        return;
+      }
+
+      sec.style.display = "block";
+      emptyNote.style.display = "none";
+      headerCount.textContent = `${draftAttachments.length} attachment${draftAttachments.length > 1 ? "s" : ""}`;
+
+      if (!activeDetailId || !draftAttachments.some(x => x.id === activeDetailId)) {
+        activeDetailId = draftAttachments[draftAttachments.length - 1].id;
+      }
+
+      const thumbsHtml = draftAttachments.map(item => {
+        const ringClass = item.id === activeDetailId ? "selected-ring" : "";
+        const inner = item.type === "image"
+          ? `<img src="${item.dataUrl}" alt="${escapeHtml(item.name)}" />`
+          : `<span>${item.type === "audio" ? "🔊 VOICE" : "🎬 VIDEO"}</span>`;
+        return `
+          <div class="thumb-box ${ringClass}" onclick="selectDetailItem('${item.id}')">
+            ${inner}
+            <button type="button" class="thumb-remove-x" onclick="removeDraftItem(event, '${item.id}')">×</button>
+          </div>
+        `;
+      }).join("");
+
+      const plusTileHtml = `
+        <button type="button" class="thumb-box" style="background:#f8fafc;color:#334155;font-size:20px;border-style:dashed;" onclick="document.getElementById('photoFileInput').click()" title="Add More">+</button>
+      `;
+
+      thumbsRow.innerHTML = thumbsHtml + plusTileHtml;
+      renderMediaDetailCard();
+    }
+
+    function selectDetailItem(id) {
+      activeDetailId = id;
+      renderDraftAttachments();
+    }
+
+    function removeDraftItem(e, id) {
+      e.stopPropagation();
+      draftAttachments = draftAttachments.filter(x => x.id !== id);
+      if (activeDetailId === id) {
+        activeDetailId = draftAttachments.length ? draftAttachments[draftAttachments.length - 1].id : null;
+      }
+      renderDraftAttachments();
+    }
+
+    function renderMediaDetailCard() {
+      const card = document.getElementById("mediaDetailCard");
+      const nameEl = document.getElementById("mediaDetailName");
+      const boxEl = document.getElementById("mediaDetailBox");
+      const item = draftAttachments.find(x => x.id === activeDetailId);
+
+      if (!item) {
+        card.style.display = "none";
+        boxEl.innerHTML = "";
+        return;
+      }
+
+      card.style.display = "block";
+      nameEl.textContent = item.name;
+
+      if (item.type === "image") {
+        boxEl.innerHTML = `<img src="${item.dataUrl}" alt="${escapeHtml(item.name)}" />`;
+      } else if (item.type === "video") {
+        boxEl.innerHTML = `<video src="${item.dataUrl}" controls playsinline></video>`;
+      } else {
+        boxEl.innerHTML = `<audio src="${item.dataUrl}" controls></audio>`;
+      }
+    }
+
+    function useDraftSelection() {
+      finalAttachments = draftAttachments.map(item => ({ ...item }));
+      syncDockChip();
+      closeAssetsSheet();
+    }
+
+    function clearFinalAttachments() {
+      finalAttachments = [];
+      draftAttachments = [];
+      activeDetailId = null;
+      syncDockChip();
+    }
+
+    function syncDockChip() {
+      const chip = document.getElementById("attachmentChip");
+      if (finalAttachments.length > 0) {
+        document.getElementById("attachmentChipText").textContent =
+          finalAttachments.length === 1 ? finalAttachments[0].name : `${finalAttachments.length} attachments`;
+        chip.classList.add("show");
+      } else {
+        chip.classList.remove("show");
+      }
+    }
+
+    function getProjects() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_PROJECTS) || "[]"); }
+      catch { return []; }
+    }
+
+    function saveProjects(list) {
+      localStorage.setItem(STORAGE_PROJECTS, JSON.stringify(list));
+    }
+
+    async function startGeneration() {
+      const promptEl = document.getElementById("promptInput");
+      const promptText = promptEl.value.trim();
+      const attsCopy = finalAttachments.map(x => ({ ...x }));
+
+      if (!promptText && !attsCopy.length) {
+        promptEl.focus();
+        return;
+      }
+
+      document.getElementById("makingBanner").classList.add("show");
+
+      const firstImage = attsCopy.find(x => x.type === "image")?.dataUrl || "";
+      const projectId = "proj_" + Date.now();
+      const newProj = {
+        id: projectId,
+        title: promptText ? promptText.slice(0, 32) : (attsCopy[0]?.name || "Project"),
+        prompt: promptText || `${attsCopy.length} attachment(s)`,
+        attachments: attsCopy,
+        status: "making",
+        createdAt: "Just now",
+        resultText: "AI is generating...",
+        outputImageUrl: "",
+        outputAudioUrl: "",
+        outputVideoUrl: ""
+      };
+
+      const projects = getProjects();
+      projects.unshift(newProj);
+      saveProjects(projects);
+      renderProjects();
+
+      promptEl.value = "";
+      clearFinalAttachments();
+
+      try {
+        const res = await fetch("/api/ai", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            provider: "auto",
+            prompt: promptText,
+            imageDataUrl: firstImage,
+            userKeys: getFlattenedKeys()
+          })
+        });
+
+        const raw = await res.text();
+        let data = {};
+        try { data = JSON.parse(raw); }
+        catch { data = { error: raw.slice(0, 180) || "Invalid response." }; }
+
+        const updated = getProjects();
+        const idx = updated.findIndex(p => p.id === projectId);
+        if (idx !== -1) {
+          if (!res.ok || data.error) {
+            updated[idx].status = "error";
+            updated[idx].resultText = "AI Request Failed: " + (data.error || `HTTP ${res.status}`);
+          } else {
+            updated[idx].status = "done";
+            updated[idx].resultText = data.resultText || "Completed.";
+            updated[idx].outputImageUrl = data.outputImageUrl || "";
+            updated[idx].outputAudioUrl = data.outputAudioUrl || "";
+            updated[idx].outputVideoUrl = data.outputVideoUrl || "";
+          }
+          saveProjects(updated);
+          renderProjects();
+        }
+      } catch (err) {
+        const updated = getProjects();
+        const idx = updated.findIndex(p => p.id === projectId);
+        if (idx !== -1) {
+          updated[idx].status = "error";
+          updated[idx].resultText = "Network Error: " + (err.message || "Failed to connect.");
+          saveProjects(updated);
+          renderProjects();
+        }
+      }
+    }
+
+    function renderProjects() {
+      const list = getProjects();
+      const query = (document.getElementById("projectSearch")?.value || "").trim().toLowerCase();
+      document.getElementById("projectCount").textContent = list.length;
+      document.getElementById("statProjectCount").textContent = list.length;
+
+      const filtered = query
+        ? list.filter((p, i) =>
+            String(i + 1).includes(query) ||
+            (p.title || "").toLowerCase().includes(query) ||
+            (p.prompt || "").toLowerCase().includes(query)
+          )
+        : list;
+
+      const emptyBox = document.getElementById("emptyProjectBox");
+      const container = document.getElementById("projectList");
+
+      if (!filtered.length) {
+        emptyBox.style.display = "block";
+        container.innerHTML = "";
+        return;
+      }
+
+      emptyBox.style.display = "none";
+      container.innerHTML = filtered.map(p => {
+        const badgeClass = p.status === "done" ? "badge-done" : (p.status === "error" ? "badge-error" : "badge-making");
+        const badgeText = p.status === "done" ? "Ready" : (p.status === "error" ? "Error" : "Making...");
+        return `
+          <div class="project-card">
+            <div class="project-info" onclick="openPreviewModal('${p.id}')">
+              <div class="project-title">${escapeHtml(p.title)}</div>
+              <div class="project-sub">${escapeHtml(p.prompt)}</div>
+              <div class="project-meta">
+                <span>${escapeHtml(p.createdAt || "Just now")}</span>
+                <span class="badge-status ${badgeClass}">${badgeText}</span>
+              </div>
+            </div>
+
+            <button type="button" class="menu-trigger" onclick="toggleCardMenu(event, '${p.id}')">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/>
+              </svg>
+            </button>
+
+            <div class="dropdown-menu" id="menu-${p.id}">
+              <button type="button" class="dropdown-item" onclick="openPreviewModal('${p.id}')">👁️ Preview</button>
+              <button type="button" class="dropdown-item" onclick="downloadProject('${p.id}')">⬇️ Download</button>
+              <button type="button" class="dropdown-item danger" onclick="deleteProject('${p.id}')">🗑️ Delete</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function toggleCardMenu(e, id) {
+      e.stopPropagation();
+      document.querySelectorAll(".dropdown-menu").forEach(m => {
+        if (m.id !== `menu-${id}`) m.classList.remove("open");
+      });
+      document.getElementById(`menu-${id}`)?.classList.toggle("open");
+    }
+
+    function openPreviewModal(id) {
+      const proj = getProjects().find(p => p.id === id);
+      if (!proj) return;
+
+      document.getElementById("previewTitle").textContent = proj.title;
+      document.getElementById("previewTime").textContent = proj.createdAt || "Just now";
+
+      let mediaHtml = "";
+      if (proj.outputImageUrl) mediaHtml += `<img class="preview-media" src="${proj.outputImageUrl}" alt="Result" />`;
+      if (proj.outputAudioUrl) mediaHtml += `<audio controls style="width:100%;margin-top:8px;" src="${proj.outputAudioUrl}"></audio>`;
+      if (proj.outputVideoUrl) mediaHtml += `<video controls playsinline class="preview-media" src="${proj.outputVideoUrl}"></video>`;
+
+      document.getElementById("previewResultBody").innerHTML = `<div>${escapeHtml(proj.resultText || "")}</div>${mediaHtml}`;
+      document.getElementById("previewPromptText").textContent = proj.prompt || "";
+
+      const attBox = document.getElementById("previewAttachmentBox");
+      const atts = proj.attachments || [];
+      if (atts.length) {
+        attBox.innerHTML = atts.map(att => {
+          if (att.type === "image") {
+            return `<div style="margin-bottom:8px;"><div style="font-size:11px;color:#64748b;margin-bottom:3px;">${escapeHtml(att.name)}</div><img class="preview-media" src="${att.dataUrl}" alt="Attachment" /></div>`;
+          }
+          if (att.type === "video") {
+            return `<div style="margin-bottom:8px;"><div style="font-size:11px;color:#64748b;margin-bottom:3px;">${escapeHtml(att.name)}</div><video controls playsinline class="preview-media" src="${att.dataUrl}"></video></div>`;
+          }
+          return `<div style="margin-bottom:8px;"><div style="font-size:11px;color:#64748b;margin-bottom:3px;">${escapeHtml(att.name)}</div><audio controls style="width:100%;" src="${att.dataUrl}"></audio></div>`;
+        }).join("");
+      } else {
+        attBox.innerHTML = "";
+      }
+
+      document.getElementById("previewModal").classList.add("open");
+    }
+
+    function closePreviewModal() {
+      document.getElementById("previewModal").classList.remove("open");
+    }
+
+    function downloadProject(id) {
+      const proj = getProjects().find(p => p.id === id);
+      if (!proj) return;
+      const mediaUrl = proj.outputImageUrl || proj.outputAudioUrl || proj.outputVideoUrl;
+      const a = document.createElement("a");
+      if (mediaUrl) {
+        a.href = mediaUrl;
+        a.download = `${proj.title.replace(/\s+/g, "_") || "zynova_output"}`;
+      } else {
+        const blob = new Blob([proj.resultText || ""], { type: "text/plain" });
+        a.href = URL.createObjectURL(blob);
+        a.download = `${proj.title.replace(/\s+/g, "_") || "zynova_result"}.txt`;
+      }
+      a.click();
+    }
+
+    function deleteProject(id) {
+      saveProjects(getProjects().filter(p => p.id !== id));
+      renderProjects();
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+  </script>
+</body>
+</html>
