@@ -1411,23 +1411,23 @@ function safeSet(key, val) {
     // Sequential user1, user2, user3... ID assignment per account
     function getOrAssignUserNumber(accountKey) {
       let map = {};
-      try { map = JSON.parse(localStorage.getItem(STORAGE_ACCOUNT_MAP) || "{}"); }
+      try { map = JSON.parse(safeGet(STORAGE_ACCOUNT_MAP)|| "{}"); }
       catch { map = {}; }
 
       if (map[accountKey]) return map[accountKey];
 
-      let counter = parseInt(localStorage.getItem(STORAGE_USER_COUNTER) || "0", 10);
+      let counter = parseInt(safeGet(STORAGE_USER_COUNTER) || "0", 10);
       if (isNaN(counter) || counter < 0) counter = 0;
       counter += 1;
 
-      localStorage.setItem(STORAGE_USER_COUNTER, String(counter));
+      safeSet(STORAGE_USER_COUNTER, String(counter));
       map[accountKey] = counter;
-      localStorage.setItem(STORAGE_ACCOUNT_MAP, JSON.stringify(map));
+      safeSet(STORAGE_ACCOUNT_MAP, JSON.stringify(map));
       return counter;
     }
 
     function getSession() {
-      try { return JSON.parse(localStorage.getItem(STORAGE_AUTH) || "null"); }
+      try { return JSON.parse(safeGet(STORAGE_AUTH) || "null"); }
       catch { return null; }
     }
 
@@ -1476,7 +1476,7 @@ function safeSet(key, val) {
         label,
         provider
       };
-      localStorage.setItem(STORAGE_AUTH, JSON.stringify(session));
+      safeSet(STORAGE_AUTH, JSON.stringify(session));
       checkAuthGate();
     }
 
