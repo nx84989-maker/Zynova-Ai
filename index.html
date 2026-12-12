@@ -1191,7 +1191,19 @@
       </div>
     </div>
   </div>
-
+<div class="modal-backdrop" id="tutorialPopupModal" onclick="if(event.target===this) closeTutorialPopup()">
+  <div class="tutorial-popup-card">
+    <div class="tutorial-popup-top">
+      <div>
+        <div class="tutorial-popup-title">API Keys Tutorial</div>
+        <div class="tutorial-popup-sub">How to get &amp; add API keys</div>
+      </div>
+      <button type="button" class="tutorial-close-x" onclick="closeTutorialPopup()">✕</button>
+    </div>
+    <div class="tutorial-video-box" id="tutorialVideoBox"></div>
+  </div>
+</div>
+  
   <script>
     const STORAGE_AUTH = "zynova_auth_session_v4";
     const STORAGE_USER_COUNTER = "zynova_user_seq_counter_v4";
@@ -1993,6 +2005,32 @@
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
     }
+    const TUTORIAL_VIDEO_URL = "";
+
+function openTutorialPopup() {
+  const box = document.getElementById("tutorialVideoBox");
+  const url = (TUTORIAL_VIDEO_URL || "").trim();
+  box.innerHTML = "";
+
+  if (!url) {
+    box.innerHTML = `<div class="tutorial-empty-msg">TUTORIAL_VIDEO_URL-এ তোমার ভিডিও লিংক বসালে এখানে ভিডিও দেখাবে।</div>`;
+  } else {
+    const match = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
+    if (match) {
+      box.innerHTML = `<iframe src="https://www.youtube.com/embed/${match[1]}?autoplay=1" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
+    } else {
+      box.innerHTML = `<video src="${escapeHtml(url)}" controls autoplay playsinline></video>`;
+    }
+  }
+
+  document.getElementById("tutorialPopupModal").classList.add("open");
+}
+
+function closeTutorialPopup() {
+  document.getElementById("tutorialVideoBox").innerHTML = "";
+  document.getElementById("tutorialPopupModal").classList.remove("open");
+}
+
   </script>
 </body>
 </html>
