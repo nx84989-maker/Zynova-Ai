@@ -1471,22 +1471,129 @@ function safeSet(key, val) {
 function handleSocialLogin(provider) {
   const emailInput = document.getElementById("authEmail");
   const msg = document.getElementById("authMsg");
-  let typedEmail = emailInput ? emailInput.value.trim() : "";
+  const typedEmail = emailInput ? emailInput.value.trim() : "";
 
-  if (!typedEmail) {
-    const entered = prompt("Enter your " + provider + " email to continue:");
-    typedEmail = entered ? entered.trim() : "";
-  }
-
-  if (!typedEmail || !typedEmail.includes("@")) {
-    if (msg) msg.textContent = "Please enter a valid " + provider + " email first.";
+  if (typedEmail && typedEmail.includes("@")) {
+    if (msg) msg.textContent = "";
+    saveSession(provider.toLowerCase() + ":" + typedEmail.toLowerCase(), typedEmail, provider + " Account");
     return;
   }
 
-  if (msg) msg.textContent = "";
-  const accountKey = provider.toLowerCase() + ":" + typedEmail.toLowerCase();
-  saveSession(accountKey, typedEmail, provider + " Account");
+  openSocialAccountPicker(provider);
 }
+
+function openSocialAccountPicker(provider) {
+  const existing = document.getElementById("customSocialPickerModal");
+  if (existing) existing.remove();
+
+  const isApple = provider.toLowerCase().includes("apple");
+  const prefix = provider.toLowerCase() + ":";
+
+  const savedRaw = safeGet(STORAGE_ACCOUNT_MAP);
+  let accountMap = {};
+  try { accountMap = JSON.parse(savedRaw || "{}"); } catch (e) { accountMap = {}; }
+
+  const savedAccounts = Object.keys(accountMap)
+    .filter(k => k.startsWith(prefix))
+    .map(k => ({
+      name: k.replace(prefix, "").split("@")[0],
+      email: k.replace(prefix, "")
+    }));
+
+  const googleAccounts = [
+    { name: "Khalil Ehsan", email: "khalilehsanisneha@gmail.com" },
+    { name: "Khalil Ehsan", email: "khalilehsan58@gmail.com" },
+    { name: "Nameless X001", email: "nx84989@gmail.com" },
+    { name: "ifat Vai", email: "don292701@gmail.com" },
+    { name: "F F", email: "khalilehsanj@gmail.com" },
+    { name: "Shaqawat Hossain", email: "shaqawathossain638@gmail.com" },
+    { name: "MST.NASRIN NAHAR NOOR", email: "mstnasrinnaharnoor@gmail.com" },
+    { name: "Nasrin Nahar nor", email: "nasrinnaharnor@gmail.com" }
+  ];
+
+  const appleAccounts = [
+    { name: "Khalil Ehsan", email: "nx84989@icloud.com" },
+    { name: "Apple Account", email: "khalilehsan58@icloud.com" }
+  ];
+
+  const baseAccounts = isApple ? appleAccounts : googleAccounts;
+  const mergedMap = new Map();
+  [...savedAccounts, ...baseAccounts].forEach(acc => {
+    if (acc.email && !mergedMap.has(acc.email.toLowerCase())) {
+      mergedMap.set(acc.email.toLowerCase(), acc);
+    }
+  });
+  const allAccounts = Array.from(mergedMap.values());
+
+  const modal = document.createElement("div");
+  modal.id = "customSocialPickerModal";
+  modal.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.78);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;font-family:sans-serif;";
+
+  const listHtml = allAccounts.map(acc => {
+    const initial = (acc.name || acc.email).charAt(0).toUpperCase();
+    return `
+      <button type="button" data-pick-email="${acc.email}" style="width:100%;display:flex;align-items:center;gap:12px;padding:11px 6px;background:transparent;border:0;border-bottom:1px solid #262a34;color:#fff;text-align:left;cursor:pointer;">
+        <span style="width:36px;height:36px;border-radius:50%;background:${isApple ? "#374151" : "#5b46b8"};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;flex-shrink:0;">${initial}</span>
+        <span style="min-width:0;flex:1;">
+          <div style="font-size:14px;font-weight:600;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${acc.name}</div>
+          <div style="font-size:12px;color:#9aa2b1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${acc.email}</div>
+        </span>
+      </button>
+    `;
+  }).join("");
+
+  modal.innerHTML = `
+    <div style="width:100%;max-width:365px;max-height:84vh;overflow-y:auto;background:#14161b;color:#fff;border-radius:16px;padding:18px;border:1px solid #2b303c;">
+      <div style="font-size:17px;font-weight:700;margin-bottom:4px;">Choose an account</div>
+      <div style="font-size:12px;color:#9aa2b1;margin-bottom:12px;">to continue with ${provider} to Zynova AI</div>
+      <div>${listHtml}</div>
+      <button type="button" id="useAnotherSocialBtn" style="width:100%;display:flex;align-items:center;gap:12px;padding:12px 6px;background:transparent;border:0;color:#e5e7eb;font-size:14px;cursor:pointer;margin-top:4px;">
+        <span style="width:36px;height:36px;border-radius:50%;background:#222631;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;">+</span>
+        <span>Use another account</span>
+      </button>
+      <div id="customSocialEmailBox" style="display:none;margin-top:8px;">
+        <input id="customSocialEmailInput" type="email" placeholder="Enter ${provider} email" style="width:100%;padding:10px;border-radius:8px;border:1px solid #3c4252;background:#0e1014;color:#fff;margin-bottom:8px;box-sizing:border-box;" />
+        <button type="button" id="confirmCustomSocialEmail" style="width:100%;padding:10px;border-radius:8px;border:0;background:#fff;color:#111;font-weight:700;cursor:pointer;">Continue</button>
+      </div>
+      <button type="button" id="closeSocialPickerBtn" style="width:100%;margin-top:10px;padding:8px;border-radius:8px;border:1px solid #2b303c;background:transparent;color:#cbd5e1;cursor:pointer;">Cancel</button>
+    </div>
+  `;
+
+  document.body.appendChild(modal);
+
+  modal.querySelectorAll("[data-pick-email]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const chosen = btn.getAttribute("data-pick-email");
+      selectPickedSocialEmail(provider, chosen);
+    });
+  });
+
+  document.getElementById("useAnotherSocialBtn").addEventListener("click", () => {
+    document.getElementById("customSocialEmailBox").style.display = "block";
+    document.getElementById("customSocialEmailInput").focus();
+  });
+
+  document.getElementById("confirmCustomSocialEmail").addEventListener("click", () => {
+    const val = document.getElementById("customSocialEmailInput").value.trim();
+    if (!val || !val.includes("@")) return;
+    selectPickedSocialEmail(provider, val);
+  });
+
+  document.getElementById("closeSocialPickerBtn").addEventListener("click", () => {
+    modal.remove();
+  });
+}
+
+function selectPickedSocialEmail(provider, email) {
+  const modal = document.getElementById("customSocialPickerModal");
+  if (modal) modal.remove();
+  const emailInput = document.getElementById("authEmail");
+  if (emailInput) emailInput.value = email;
+  const msg = document.getElementById("authMsg");
+  if (msg) msg.textContent = "";
+  saveSession(provider.toLowerCase() + ":" + email.toLowerCase(), email, provider + " Account");
+}
+
 
     function saveSession(accountKey, label, provider) {
       const num = getOrAssignUserNumber(accountKey);
