@@ -1447,25 +1447,46 @@ function safeSet(key, val) {
     }
 
     function handleEmailLogin() {
-      const email = document.getElementById("authEmail").value.trim();
-      const pass = document.getElementById("authPassword").value.trim();
-      const msg = document.getElementById("authMsg");
+  const email = document.getElementById("authEmail").value.trim();
+  const pass = document.getElementById("authPassword").value.trim();
+  const msg = document.getElementById("authMsg");
 
-      if (!email || !pass) {
-        msg.textContent = "Please enter both Email and Password.";
-        return;
-      }
-      msg.textContent = "";
-      saveSession("email:" + email.toLowerCase(), email, "Email Account");
-    }
+  if (!email || !pass) {
+    msg.textContent = "Please enter both Email and Password.";
+    return;
+  }
+  if (!email.includes("@")) {
+    msg.textContent = "Please enter a valid Email address.";
+    return;
+  }
+  if (pass.length < 4) {
+    msg.textContent = "Password must be at least 4 characters.";
+    return;
+  }
 
-    function handleSocialLogin(provider) {
-      const typedEmail = document.getElementById("authEmail").value.trim();
-      const label = typedEmail || `${provider} Account`;
-      const accountKey = `${provider.toLowerCase()}:${label.toLowerCase()}`;
-      document.getElementById("authMsg").textContent = "";
-      saveSession(accountKey, label, provider);
-    }
+  msg.textContent = "";
+  saveSession("email:" + email.toLowerCase(), email, "Email Account");
+}
+
+function handleSocialLogin(provider) {
+  const emailInput = document.getElementById("authEmail");
+  const msg = document.getElementById("authMsg");
+  let typedEmail = emailInput ? emailInput.value.trim() : "";
+
+  if (!typedEmail) {
+    const entered = prompt("Enter your " + provider + " email to continue:");
+    typedEmail = entered ? entered.trim() : "";
+  }
+
+  if (!typedEmail || !typedEmail.includes("@")) {
+    if (msg) msg.textContent = "Please enter a valid " + provider + " email first.";
+    return;
+  }
+
+  if (msg) msg.textContent = "";
+  const accountKey = provider.toLowerCase() + ":" + typedEmail.toLowerCase();
+  saveSession(accountKey, typedEmail, provider + " Account");
+}
 
     function saveSession(accountKey, label, provider) {
       const num = getOrAssignUserNumber(accountKey);
@@ -1481,9 +1502,15 @@ function safeSet(key, val) {
     }
 
     function logoutToGate() {
-      localStorage.setItem(STORAGE_AUTH, JSON.stringify({ loggedIn: false }));
-      document.getElementById("authPassword").value = "";
-      checkAuthGate();
+  safeSet(STORAGE_AUTH, JSON.stringify({ loggedIn: false }));
+  const emailEl = document.getElementById("authEmail");
+  const passEl = document.getElementById("authPassword");
+  const msgEl = document.getElementById("authMsg");
+  if (emailEl) emailEl.value = "";
+  if (passEl) passEl.value = "";
+  if (msgEl) msgEl.textContent = "";
+  checkAuthGate();
+    
     }
 
     function applyProfileSession(session) {
@@ -1507,7 +1534,7 @@ function safeSet(key, val) {
     // Multi-key slots: key1, key2, key3...
     function initApiKeysStore() {
       let saved = null;
-      try { saved = JSON.parse(localStorage.getItem(STORAGE_KEYS) || "null"); }
+      try { saved = JSON.parse(safeGet(STORAGE_KEYS) || "null"); }
       catch { saved = null; }
 
       if (saved && typeof saved === "object") {
