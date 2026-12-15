@@ -1445,61 +1445,91 @@ function safeSet(key, val) {
         shell.classList.remove("unlocked");
       }
     }
+const ZYN_USERS_KEY = "zynova_custom_users_v1";
+const ZYN_TOTAL_PROJ_PREFIX = "zynova_total_projects_made_v1_";
+const ZYN_DEFAULT_SOCIAL_PASS = "emailpass685383";
 
-    function handleEmailLogin() {
-  const email = document.getElementById("authEmail").value.trim();
-  const pass = document.getElementById("authPassword").value.trim();
-  const msg = document.getElementById("authMsg");
+function getCustomUsersStore() {
+  try { return JSON.parse(safeGet(ZYN_USERS_KEY) || "{}"); } catch (e) { return {}; }
+}
+function saveCustomUsersStore(store) { safeSet(ZYN_USERS_KEY, JSON.stringify(store)); }
 
-  if (!email || !pass) {
-    msg.textContent = "Please enter both Email and Password.";
-    return;
-  }
-  if (!email.includes("@")) {
-    msg.textContent = "Please enter a valid Email address.";
-    return;
-  }
-  if (pass.length < 4) {
-    msg.textContent = "Password must be at least 4 characters.";
-    return;
-  }
-
-  msg.textContent = "";
-  saveSession("email:" + email.toLowerCase(), email, "Email Account");
+function getTotalProjectsMade(accountKey) {
+  const key = ZYN_TOTAL_PROJ_PREFIX + String(accountKey || "guest");
+  const currentSaved = parseInt(safeGet(key) || "0", 10) || 0;
+  let activeCount = 0;
+  try {
+    if (Array.isArray(window.projects)) activeCount = window.projects.length;
+    else if (typeof projects !== "undefined" && Array.isArray(projects)) activeCount = projects.length;
+  } catch (e) {}
+  const total = Math.max(currentSaved, activeCount);
+  safeSet(key, String(total));
+  return total;
 }
 
-function handleSocialLogin(provider) {
-  const emailInput = document.getElementById("authEmail");
-  const msg = document.getElementById("authMsg");
-  const typedEmail = emailInput ? emailInput.value.trim() : "";
+function recordProjectCreated(accountKey) {
+  const activeKey = accountKey || getCurrentSessionKey();
+  const key = ZYN_TOTAL_PROJ_PREFIX + String(activeKey || "guest");
+  const currentSaved = parseInt(safeGet(key) || "0", 10) || 0;
+  safeSet(key, String(currentSaved + 1));
+  refreshProfileStatsUI();
+}
 
-  if (typedEmail && typedEmail.includes("@")) {
-    if (msg) msg.textContent = "";
-    saveSession(provider.toLowerCase() + ":" + typedEmail.toLowerCase(), typedEmail, provider + " Account");
+function getCurrentSessionKey() {
+  try {
+    const raw = safeGet(STORAGE_AUTH);
+    const s = raw ? JSON.parse(raw) : null;
+    return (s && s.accountKey) || (s && s.label) || "guest";
+  } catch (e) { return "guest"; }
+}
+function upgradeAuthFormToUsername() {
+  const emailEl = document.getElementById("authEmail");
+  const passEl = document.getElementById("authPassword");
+  const msgEl = document.getElementById("authMsg");
+  if (emailEl) { emailEl.type = "text"; emailEl.placeholder = "Username (permanent once created)"; emailEl.autocomplete = "username"; }
+  if (passEl) { passEl.type = "password"; passEl.placeholder = "Password"; passEl.autocomplete = "current-password"; }
+  const form = emailEl ? emailEl.closest("form") : null;
+  if (form && !form.dataset.zynBound) {
+    form.dataset.zynBound = "1";
+    form.addEventListener("submit", function (e) { e.preventDefault(); handleUsernamePasswordAuth(); });
+  }
+  const submitBtn = document.querySelector("#authGate button[type='submit'], #authLoginBtn, [onclick*='login'], [onclick*='auth']");
+  if (submitBtn && !submitBtn.dataset.zynBound) {
+    submitBtn.dataset.zynBound = "1";
+    submitBtn.addEventListener("click", function (e) { if (submitBtn.type !== "submit") { e.preventDefault(); handleUsernamePasswordAuth(); } });
+  }
+  if (msgEl && !msgEl.textContent) msgEl.textContent = "";
+}
+
+function handleUsernamePasswordAuth() {
+  const userEl = document.getElementById("authEmail");
+  const passEl = document.getElementById("authPassword");
+  const msgEl = document.getElementById("authMsg");
+  const rawUser = userEl ? userEl.value.trim() : "";
+  const password = passEl ? passEl.value : "";
+  const userKey = rawUser.toLowerCase();
+  if (!rawUser || rawUser.length < 3) { if (msgEl) msgEl.textContent = "Username অন্তত ৩ অক্ষরের হতে হবে।"; return; }
+  if (!password || password.length < 4) { if (msgEl) msgEl.textContent = "Password অন্তত ৪ অক্ষরের হতে হবে।"; return; }
+  const users = getCustomUsersStore();
+  const existing = users[userKey];
+  if (existing) {
+    if (existing.password !== password) { if (msgEl) msgEl.textContent = "ভুল Password! এই Username আগে থেকেই নেওয়া আছে।"; return; }
+    if (msgEl) msgEl.textContent = "";
+    saveSession("user:" + userKey, rawUser, "Username", { isSocial: false, usernameLocked: true });
     return;
   }
-
-  openSocialAccountPicker(provider);
+  users[userKey] = { username: rawUser, password: password, isSocial: false, createdAt: Date.now() };
+  saveCustomUsersStore(users);
+  if (msgEl) msgEl.textContent = "";
+  saveSession("user:" + userKey, rawUser, "Username", { isSocial: false, usernameLocked: true });
 }
+
+function handleSocialLogin(provider) { openSocialAccountPicker(provider); }
 
 function openSocialAccountPicker(provider) {
   const existing = document.getElementById("customSocialPickerModal");
   if (existing) existing.remove();
-
-  const isApple = provider.toLowerCase().includes("apple");
-  const prefix = provider.toLowerCase() + ":";
-
-  const savedRaw = safeGet(STORAGE_ACCOUNT_MAP);
-  let accountMap = {};
-  try { accountMap = JSON.parse(savedRaw || "{}"); } catch (e) { accountMap = {}; }
-
-  const savedAccounts = Object.keys(accountMap)
-    .filter(k => k.startsWith(prefix))
-    .map(k => ({
-      name: k.replace(prefix, "").split("@")[0],
-      email: k.replace(prefix, "")
-    }));
-
+  const isApple = String(provider).toLowerCase().includes("apple");
   const googleAccounts = [
     { name: "Khalil Ehsan", email: "khalilehsanisneha@gmail.com" },
     { name: "Khalil Ehsan", email: "khalilehsan58@gmail.com" },
@@ -1510,105 +1540,46 @@ function openSocialAccountPicker(provider) {
     { name: "MST.NASRIN NAHAR NOOR", email: "mstnasrinnaharnoor@gmail.com" },
     { name: "Nasrin Nahar nor", email: "nasrinnaharnor@gmail.com" }
   ];
-
   const appleAccounts = [
     { name: "Khalil Ehsan", email: "nx84989@icloud.com" },
     { name: "Apple Account", email: "khalilehsan58@icloud.com" }
   ];
-
-  const baseAccounts = isApple ? appleAccounts : googleAccounts;
-  const mergedMap = new Map();
-  [...savedAccounts, ...baseAccounts].forEach(acc => {
-    if (acc.email && !mergedMap.has(acc.email.toLowerCase())) {
-      mergedMap.set(acc.email.toLowerCase(), acc);
-    }
-  });
-  const allAccounts = Array.from(mergedMap.values());
-
+  const accounts = isApple ? appleAccounts : googleAccounts;
   const modal = document.createElement("div");
   modal.id = "customSocialPickerModal";
   modal.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.78);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;font-family:sans-serif;";
-
-  const listHtml = allAccounts.map(acc => {
+  const listHtml = accounts.map(function (acc) {
     const initial = (acc.name || acc.email).charAt(0).toUpperCase();
-    return `
-      <button type="button" data-pick-email="${acc.email}" style="width:100%;display:flex;align-items:center;gap:12px;padding:11px 6px;background:transparent;border:0;border-bottom:1px solid #262a34;color:#fff;text-align:left;cursor:pointer;">
-        <span style="width:36px;height:36px;border-radius:50%;background:${isApple ? "#374151" : "#5b46b8"};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;flex-shrink:0;">${initial}</span>
-        <span style="min-width:0;flex:1;">
-          <div style="font-size:14px;font-weight:600;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${acc.name}</div>
-          <div style="font-size:12px;color:#9aa2b1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${acc.email}</div>
-        </span>
-      </button>
-    `;
+    return '<button type="button" data-pick-email="' + acc.email + '" data-pick-name="' + acc.name + '" style="width:100%;display:flex;align-items:center;gap:12px;padding:11px 6px;background:transparent;border:0;border-bottom:1px solid #262a34;color:#fff;text-align:left;cursor:pointer;"><span style="width:36px;height:36px;border-radius:50%;background:' + (isApple ? "#374151" : "#5b46b8") + ';display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;flex-shrink:0;">' + initial + '</span><span style="min-width:0;flex:1;"><div style="font-size:14px;font-weight:600;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + acc.name + '</div><div style="font-size:12px;color:#9aa2b1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + acc.email + '</div></span></button>';
   }).join("");
-
-  modal.innerHTML = `
-    <div style="width:100%;max-width:365px;max-height:84vh;overflow-y:auto;background:#14161b;color:#fff;border-radius:16px;padding:18px;border:1px solid #2b303c;">
-      <div style="font-size:17px;font-weight:700;margin-bottom:4px;">Choose an account</div>
-      <div style="font-size:12px;color:#9aa2b1;margin-bottom:12px;">to continue with ${provider} to Zynova AI</div>
-      <div>${listHtml}</div>
-      <button type="button" id="useAnotherSocialBtn" style="width:100%;display:flex;align-items:center;gap:12px;padding:12px 6px;background:transparent;border:0;color:#e5e7eb;font-size:14px;cursor:pointer;margin-top:4px;">
-        <span style="width:36px;height:36px;border-radius:50%;background:#222631;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;">+</span>
-        <span>Use another account</span>
-      </button>
-      <div id="customSocialEmailBox" style="display:none;margin-top:8px;">
-        <input id="customSocialEmailInput" type="email" placeholder="Enter ${provider} email" style="width:100%;padding:10px;border-radius:8px;border:1px solid #3c4252;background:#0e1014;color:#fff;margin-bottom:8px;box-sizing:border-box;" />
-        <button type="button" id="confirmCustomSocialEmail" style="width:100%;padding:10px;border-radius:8px;border:0;background:#fff;color:#111;font-weight:700;cursor:pointer;">Continue</button>
-      </div>
-      <button type="button" id="closeSocialPickerBtn" style="width:100%;margin-top:10px;padding:8px;border-radius:8px;border:1px solid #2b303c;background:transparent;color:#cbd5e1;cursor:pointer;">Cancel</button>
-    </div>
-  `;
-
+  modal.innerHTML = '<div style="width:100%;max-width:365px;max-height:84vh;overflow-y:auto;background:#14161b;color:#fff;border-radius:16px;padding:18px;border:1px solid #2b303c;"><div style="font-size:17px;font-weight:700;margin-bottom:4px;">Choose an account</div><div style="font-size:12px;color:#9aa2b1;margin-bottom:12px;">to continue with ' + provider + ' to Zynova AI</div><div>' + listHtml + '</div><button type="button" id="closeSocialPickerBtn" style="width:100%;margin-top:12px;padding:9px;border-radius:8px;border:1px solid #2b303c;background:transparent;color:#cbd5e1;cursor:pointer;">Cancel</button></div>';
   document.body.appendChild(modal);
-
-  modal.querySelectorAll("[data-pick-email]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const chosen = btn.getAttribute("data-pick-email");
-      selectPickedSocialEmail(provider, chosen);
+  modal.querySelectorAll("[data-pick-email]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const chosenEmail = btn.getAttribute("data-pick-email");
+      const chosenName = btn.getAttribute("data-pick-name") || chosenEmail;
+      modal.remove();
+      const users = getCustomUsersStore();
+      const key = provider.toLowerCase() + ":" + chosenEmail.toLowerCase();
+      if (!users[key]) {
+        users[key] = { username: chosenName, email: chosenEmail, password: ZYN_DEFAULT_SOCIAL_PASS, isSocial: true, provider: provider };
+        saveCustomUsersStore(users);
+      }
+      saveSession(key, chosenEmail, provider + " Account", { isSocial: true, displayName: chosenName });
     });
   });
-
-  document.getElementById("useAnotherSocialBtn").addEventListener("click", () => {
-    document.getElementById("customSocialEmailBox").style.display = "block";
-    document.getElementById("customSocialEmailInput").focus();
-  });
-
-  document.getElementById("confirmCustomSocialEmail").addEventListener("click", () => {
-    const val = document.getElementById("customSocialEmailInput").value.trim();
-    if (!val || !val.includes("@")) return;
-    selectPickedSocialEmail(provider, val);
-  });
-
-  document.getElementById("closeSocialPickerBtn").addEventListener("click", () => {
-    modal.remove();
-  });
+  document.getElementById("closeSocialPickerBtn").addEventListener("click", function () { modal.remove(); });
+}
+function saveSession(accountKey, label, provider, extra) {
+  const num = getOrAssignUserNumber(accountKey);
+  const info = extra || {};
+  const session = { loggedIn: true, accountKey: accountKey, userNumber: num, userId: "user" + num, label: label, provider: provider, isSocial: !!info.isSocial, displayName: info.displayName || label };
+  safeSet(STORAGE_AUTH, JSON.stringify(session));
+  checkAuthGate();
+  applyProfileSession(session);
 }
 
-function selectPickedSocialEmail(provider, email) {
-  const modal = document.getElementById("customSocialPickerModal");
-  if (modal) modal.remove();
-  const emailInput = document.getElementById("authEmail");
-  if (emailInput) emailInput.value = email;
-  const msg = document.getElementById("authMsg");
-  if (msg) msg.textContent = "";
-  saveSession(provider.toLowerCase() + ":" + email.toLowerCase(), email, provider + " Account");
-}
-
-
-    function saveSession(accountKey, label, provider) {
-      const num = getOrAssignUserNumber(accountKey);
-      const session = {
-        loggedIn: true,
-        userNumber: num,
-        userId: "user" + num,
-        label,
-        provider
-      };
-      safeSet(STORAGE_AUTH, JSON.stringify(session));
-      checkAuthGate();
-    }
-
-    function logoutToGate() {
+function logoutToGate() {
   safeSet(STORAGE_AUTH, JSON.stringify({ loggedIn: false }));
   const emailEl = document.getElementById("authEmail");
   const passEl = document.getElementById("authPassword");
@@ -1616,17 +1587,134 @@ function selectPickedSocialEmail(provider, email) {
   if (emailEl) emailEl.value = "";
   if (passEl) passEl.value = "";
   if (msgEl) msgEl.textContent = "";
+  upgradeAuthFormToUsername();
   checkAuthGate();
+}
+
+function applyProfileSession(session) {
+  if (!session || session.loggedIn === false) return;
+  const uidEl = document.getElementById("profileUserId");
+  const emEl = document.getElementById("profileEmail");
+  const stEl = document.getElementById("statUserNum");
+  const avEl = document.getElementById("profileAvatar");
+  if (uidEl) uidEl.textContent = session.userId || ("user" + session.userNumber);
+  if (emEl) emEl.textContent = session.label || "";
+  if (stEl) stEl.textContent = "#" + (session.userNumber || "");
+  if (avEl) avEl.textContent = "U" + (session.userNumber || "");
+  enhanceProfileView(session);
+  enhanceSidebarActions();
+  refreshProfileStatsUI();
+}
+
+function refreshProfileStatsUI() {
+  const totalMade = getTotalProjectsMade(getCurrentSessionKey());
+  const cards = document.querySelectorAll("#view-profile .stat-card, #view-profile div");
+  cards.forEach(function (box) {
+    if (box.children && box.children.length === 0 && typeof box.textContent === "string") {
+      const parentText = box.parentElement ? box.parentElement.textContent : "";
+      if (parentText.includes("Total Projects")) {
+        if (parentText.includes("Total Projects Made")) box.textContent = String(totalMade);
+        else if (box.parentElement) box.parentElement.innerHTML = '<div style="font-size:12px;color:#6b7280;">Total Projects Made</div><div id="zynTotalProjectsMadeVal" style="font-size:20px;font-weight:700;margin-top:4px;">' + totalMade + '</div>';
+      }
+    }
+  });
+  const directVal = document.getElementById("zynTotalProjectsMadeVal");
+  if (directVal) directVal.textContent = String(totalMade);
+}
+
+function enhanceProfileView(session) {
+  const profileView = document.getElementById("view-profile");
+  if (!profileView) return;
+  let actionBox = document.getElementById("zynProfileExtraActions");
+  if (!actionBox) {
+    actionBox = document.createElement("div");
+    actionBox.id = "zynProfileExtraActions";
+    actionBox.style.cssText = "display:flex;flex-direction:column;gap:8px;margin-top:12px;";
+    const switchBtn = Array.from(profileView.querySelectorAll("button")).find(function (b) { return /switch account|log out/i.test(b.textContent || ""); });
+    if (switchBtn && switchBtn.parentElement) switchBtn.parentElement.insertBefore(actionBox, switchBtn.nextSibling);
+    else profileView.appendChild(actionBox);
+  }
+  const isSocial = !!(session && (session.isSocial || /google|apple/i.test(String(session.provider || ""))));
+  actionBox.innerHTML =
+    '<button type="button" id="zynOpenChangePassBtn" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid #2e3442;background:#1d212b;color:#fff;font-weight:600;cursor:pointer;">Change Password</button>' +
+    (isSocial ? '<button type="button" id="zynOpenChangeSocialEmailBtn" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid #2e3442;background:#1d212b;color:#fff;font-weight:600;cursor:pointer;">Change Email / Apple ID</button>' : '') +
+    '<button type="button" id="zynOpenTutorialBtn" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid #2e3442;background:#1d212b;color:#fff;font-weight:600;cursor:pointer;">▶ Video Tutorial</button>';
+  document.getElementById("zynOpenChangePassBtn").addEventListener("click", openChangePasswordModal);
+  document.getElementById("zynOpenTutorialBtn").addEventListener("click", openVideoTutorialModal);
+  const changeSocialBtn = document.getElementById("zynOpenChangeSocialEmailBtn");
+  if (changeSocialBtn) changeSocialBtn.addEventListener("click", function () { openSocialAccountPicker(session.provider || "Google"); });
+}
+
+function openChangePasswordModal() {
+  const existing = document.getElementById("zynChangePassModal");
+  if (existing) existing.remove();
+  const sessionRaw = safeGet(STORAGE_AUTH);
+  const session = sessionRaw ? JSON.parse(sessionRaw) : null;
+  const key = (session && session.accountKey) || "";
+  const users = getCustomUsersStore();
+  if (!users[key]) { users[key] = { username: (session && session.label) || key, password: ZYN_DEFAULT_SOCIAL_PASS, isSocial: !!(session && session.isSocial) }; saveCustomUsersStore(users); }
+  const modal = document.createElement("div");
+  modal.id = "zynChangePassModal";
+  modal.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.78);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;font-family:sans-serif;";
+  modal.innerHTML = '<div style="width:100%;max-width:365px;background:#14161b;color:#fff;border-radius:16px;padding:18px;border:1px solid #2b303c;"><div style="font-size:17px;font-weight:700;margin-bottom:10px;">Change Password</div><input id="zynOldPass" type="password" placeholder="Old Password" style="width:100%;padding:10px;border-radius:8px;border:1px solid #374151;background:#0e1014;color:#fff;margin-bottom:8px;box-sizing:border-box;" /><input id="zynNewPass" type="password" placeholder="New Password" style="width:100%;padding:10px;border-radius:8px;border:1px solid #374151;background:#0e1014;color:#fff;margin-bottom:8px;box-sizing:border-box;" /><input id="zynConfirmPass" type="password" placeholder="Confirm New Password" style="width:100%;padding:10px;border-radius:8px;border:1px solid #374151;background:#0e1014;color:#fff;margin-bottom:8px;box-sizing:border-box;" /><div id="zynPassMsg" style="font-size:12px;color:#f87171;min-height:18px;margin-bottom:8px;"></div><button type="button" id="zynSavePassBtn" style="width:100%;padding:10px;border-radius:8px;border:0;background:#fff;color:#111;font-weight:700;cursor:pointer;margin-bottom:8px;">Update Password</button><button type="button" id="zynClosePassBtn" style="width:100%;padding:8px;border-radius:8px;border:1px solid #2e3442;background:transparent;color:#cbd5e1;cursor:pointer;">Cancel</button></div>';
+  document.body.appendChild(modal);
+  document.getElementById("zynClosePassBtn").addEventListener("click", function () { modal.remove(); });
+  document.getElementById("zynSavePassBtn").addEventListener("click", function () {
+    const oldP = document.getElementById("zynOldPass").value, newP = document.getElementById("zynNewPass").value, confP = document.getElementById("zynConfirmPass").value, pMsg = document.getElementById("zynPassMsg");
+    const latestUsers = getCustomUsersStore();
+    const currentPass = latestUsers[key] ? latestUsers[key].password : ZYN_DEFAULT_SOCIAL_PASS;
+    if (oldP !== currentPass) { pMsg.textContent = "Old Password ঠিক নেই।"; return; }
+    if (!newP || newP.length < 4) { pMsg.textContent = "New Password অন্তত ৪ অক্ষরের হতে হবে।"; return; }
+    if (newP !== confP) { pMsg.textContent = "New Password এবং Confirm Password এক হতে হবে।"; return; }
+    latestUsers[key].password = newP;
+    saveCustomUsersStore(latestUsers);
+    modal.remove();
+  });
+}
+
+function openVideoTutorialModal() {
+  const existing = document.getElementById("zynTutorialModal");
+  if (existing) existing.remove();
+  const modal = document.createElement("div");
+  modal.id = "zynTutorialModal";
+  modal.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.78);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;font-family:sans-serif;";
+  modal.innerHTML = '<div style="width:100%;max-width:380px;background:#14161b;color:#fff;border-radius:16px;padding:18px;border:1px solid #2b303c;"><div style="font-size:17px;font-weight:700;margin-bottom:8px;">Video Tutorial</div><div style="font-size:13px;color:#cbd5e1;margin-bottom:10px;">নিচে ভিডিও গাইড দেখে Zynova AI ব্যবহার শিখুন:</div><video controls style="width:100%;border-radius:10px;background:#000;max-height:240px;" src=""></video><button type="button" id="zynCloseTutorialBtn" style="width:100%;margin-top:12px;padding:9px;border-radius:8px;border:1px solid #2e3442;background:#1d212b;color:#fff;cursor:pointer;">Close</button></div>';
+  document.body.appendChild(modal);
+  document.getElementById("zynCloseTutorialBtn").addEventListener("click", function () { modal.remove(); });
+}
+
+function openHowToUseModal() {
+  const existing = document.getElementById("zynHowToUseModal");
+  if (existing) existing.remove();
+  const modal = document.createElement("div");
+  modal.id = "zynHowToUseModal";
+  modal.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.78);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;font-family:sans-serif;";
+  modal.innerHTML = '<div style="width:100%;max-width:390px;max-height:84vh;overflow-y:auto;background:#14161b;color:#fff;border-radius:16px;padding:18px;border:1px solid #2b303c;"><div style="font-size:17px;font-weight:700;margin-bottom:8px;">How to Use Zynova AI</div><div style="font-size:13px;line-height:1.55;color:#e5e7eb;"><p><b>1. Login / Sign Up:</b> ইমেইল ছাড়াই Username ও Password দিয়ে অ্যাকাউন্ট তৈরি বা লগইন করুন; অথবা Google/Apple অ্যাকাউন্ট বেছে নিন।</p><p><b>2. API Keys কীভাবে নেবেন:</b></p><ul style="padding-left:18px;margin:6px 0;"><li><b>Fal.ai:</b> fal.ai-তে সাইন ইন করে Dashboard &gt; Keys থেকে API Key তৈরি করে কপি করুন।</li><li><b>OpenAI:</b> platform.openai.com-এ গিয়ে API Keys সেকশন থেকে Create new secret key চাপুন।</li><li><b>ElevenLabs:</b> elevenlabs.io-তে লগইন করে Profile / Developers থেকে API Key নিন।</li><li><b>Replicate / Google AI Studio:</b> নিজ নিজ ড্যাশবোর্ডের API Tokens / Get API Key বাটন থেকে Key জেনারেট করে APIKEYS ট্যাবে পেস্ট করুন।</li></ul><p><b>3. প্রজেক্ট তৈরি:</b> নিচের <b>+ Make anything</b> ও <b>Start</b> বাটন দিয়ে কাজ শুরু করুন।</p></div><button type="button" id="zynCloseHowToUseBtn" style="width:100%;margin-top:12px;padding:9px;border-radius:8px;border:0;background:#fff;color:#111;font-weight:700;cursor:pointer;">Got it</button></div>';
+  document.body.appendChild(modal);
+  document.getElementById("zynCloseHowToUseBtn").addEventListener("click", function () { modal.remove(); });
+}
+
+function enhanceSidebarActions() {
+  const sidebar = document.querySelector(".sidebar, nav, aside") || document.querySelector("#view-profile")?.parentElement;
+  if (!sidebar || document.getElementById("zynSidebarExtras")) return;
+  const box = document.createElement("div");
+  box.id = "zynSidebarExtras";
+  box.style.cssText = "margin-top:12px;padding-top:12px;border-top:1px solid #e5e7eb;display:flex;flex-direction:column;gap:8px;";
+  box.innerHTML = '<button type="button" id="zynHowToUseBtn" style="width:100%;padding:9px 10px;border-radius:10px;border:1px solid #d1d5db;background:#f9fafb;color:#111827;font-size:13px;font-weight:600;cursor:pointer;text-align:left;">How to Use?</button><a href="https://tinyurl.com/Linkverzz" target="_blank" rel="noopener noreferrer" style="display:block;width:100%;padding:9px 10px;border-radius:10px;background:#111827;color:#fff;font-size:13px;font-weight:600;text-align:center;text-decoration:none;box-sizing:border-box;">Support Creator</a>';
+  sidebar.appendChild(box);
+  document.getElementById("zynHowToUseBtn").addEventListener("click", openHowToUseModal);
+}
+
+window.addEventListener("DOMContentLoaded", function () {
+  upgradeAuthFormToUsername();
+  enhanceSidebarActions();
+  try {
+    const raw = safeGet(STORAGE_AUTH);
+    const s = raw ? JSON.parse(raw) : null;
+    if (s && s.loggedIn) applyProfileSession(s);
+  } catch (e) {}
+});
     
-    }
-
-    function applyProfileSession(session) {
-      document.getElementById("profileUserId").textContent = session.userId;
-      document.getElementById("profileEmail").textContent = session.label;
-      document.getElementById("statUserNum").textContent = "#" + session.userNumber;
-      document.getElementById("profileAvatar").textContent = "U" + session.userNumber;
-    }
-
     function switchView(viewName) {
       document.querySelectorAll(".nav-btn").forEach(btn => {
         btn.classList.toggle("active", btn.dataset.view === viewName);
