@@ -1338,7 +1338,7 @@ function safeSet(key, val) {
     }
 
     function bindEvents() {
-      document.getElementById("btnEmailAuth").addEventListener("click", handleEmailLogin);
+      document.getElementById("btnEmailAuth").addEventListener("click", handleUsernamePasswordAuth);
       document.getElementById("btnGoogleAuth").addEventListener("click", () => handleSocialLogin("Google"));
       document.getElementById("btnAppleAuth").addEventListener("click", () => handleSocialLogin("Apple"));
       document.getElementById("switchAccountBtn").addEventListener("click", logoutToGate);
@@ -1443,6 +1443,7 @@ function safeSet(key, val) {
       } else {
         gate.classList.remove("hidden");
         shell.classList.remove("unlocked");
+        upgradeAuthFormToUsername();
       }
     }
 const ZYN_USERS_KEY = "zynova_custom_users_v1";
@@ -2140,6 +2141,7 @@ window.addEventListener("DOMContentLoaded", function () {
       const projects = getProjects();
       projects.unshift(newProj);
       saveProjects(projects);
+      recordProjectCreated(getCurrentSessionKey());
       renderProjects();
 
       promptEl.value = "";
